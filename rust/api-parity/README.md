@@ -3,20 +3,9 @@
 ## Resumable completion accounting
 
 The current forward plan is `.codex/plans/rust-pe-completion.md` (local).
-The current heap validation and size qualification is described in
-`../../docs/native-pe/heap-checks-qualification.md`; the current qualified runtime
-is `output/rust-pe-heap-checks-20261126/` with 278 closed and 2312 open contracts.
-The preceding string-reference correction is in
-`../../docs/native-pe/windows-string-reference.md`.
-Clone-safe scope and handoff live in `native-feature-matrix.md`,
-`../../docs/native-pe/worklist.json`, `../../docs/native-pe/evidence.json` and
-`native-session.md`. The exact API partition is `../../docs/native-pe/api-batches.json`.
-Bounded M0-M7 regression qualification and the historical M8-M10 matrix exist,
-but do not establish API semantic completion. Current capture work includes real
-remote writes, shared read budgets and accepted companion images. The repaired
-M11 audit independently computes completion and checks proof artifacts and the
-same-build matrix; it accepts genuine partial semantic progress instead of
-requiring every contract to remain open.
+The current wide-character qualification is described in
+`../../docs/native-pe/wide-character-contracts.md`. Its release is
+`output/rust-pe-wide-20261126-02/` with 294 qualified and 2296 open contracts.
 
 The earlier void/local-constant runtime has proofs for 214 architecture contracts: 210 explicit
 frozen legacy placeholders and four kernel32 lstrlenA/W models. Proofs and the
@@ -37,7 +26,7 @@ placeholders, 56 models and four accepted intentional changes, leaving 2320 open
 Its receipts and raw artifacts are under `output/rust-pe-winstrings-proof-20261125/`.
 See `../../docs/native-pe/windows-string-reference.md`.
 
-The current guest heap qualification adds eight accepted intentional-change
+The prior guest heap qualification adds eight accepted intentional-change
 contracts for `HeapValidate` and `RtlSizeHeap`, bringing the total to 278 closed
 and 2312 open of 2590. Its release also fixes a real defect: the previous build
 validated a live allocation whose pages were `PAGE_NOACCESS`. Because the runtime

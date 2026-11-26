@@ -5,12 +5,12 @@
  "feature_matrix": "rust/api-parity/native-feature-matrix.md",
  "api_partition": "docs/native-pe/api-batches.json",
  "validation_policy": "docs/native-pe/validation-policy.json",
- "validation_index": "output/rust-pe-heap-checks-20261126/source-validation-final/index.json",
+ "validation_index": "output/rust-pe-wide-20261126-02/source-validation-final/index.json",
  "dependency_integrity_report": "output/rust-pe-m4-complete-20261119-02/audits-02/dependencies-final.json",
  "baseline_failure_classification": "docs/native-pe/baseline-failures.md",
  "bounded_m0_package_smoke": "docs/native-pe/m0-package-smoke.md",
  "effective_registration_review": "docs/native-pe/effective-registration-review.md",
- "effective_registration_report": "output/rust-pe-m4-complete-20261119-02/audits-02/registration-final.json",
+ "effective_registration_report": "output/rust-pe-wide-20261126-02/effective-registration-review.json",
  "architectures": [
   "x86",
   "x64"
@@ -210,6 +210,10 @@
     {
      "id": "guest-heap-validation-and-size-qualification",
      "review": "docs/native-pe/heap-checks-qualification.md"
+    },
+    {
+     "id": "frozen-wide-character-installer",
+     "review": "docs/native-pe/wide-character-contracts.md"
     }
    ]
   },
@@ -241,7 +245,7 @@
      "review": "docs/native-pe/m10-same-build-release-matrix.md"
     }
    ],
-   "next_action": "The guest heap validation and size proof brings semantic qualification to 278 of 2590 contracts (210 frozen placeholders, 56 models, 12 accepted intentional changes) across eight atomically published families. The release that carries it also fixes a real defect: the previous build validated a live block whose pages were PAGE_NOACCESS. Continue the 2312 open contracts and verify every required global gate; only the effective registration review is verified so far. The current evidence is indexed in docs/native-pe/heap-checks-qualification.md and docs/native-pe/windows-string-reference.md.",
+   "next_action": "The wide-character proof brings semantic qualification to 294 of 2590 contracts (210 frozen placeholders, 72 models, 12 accepted intentional changes). Continue the 2296 open contracts and verify the remaining global gates. See docs/native-pe/wide-character-contracts.md for the current proof.",
    "exit_tests": [
     "cross-family x86/x64 programs",
     "same-build release matrix",
@@ -253,7 +257,7 @@
  ],
  "limitations": [
   "M5-M7 routing metadata is replaced by the exact API partition when computing status and dependencies",
-  "The guest heap revision qualifies 278 of 2590 contracts, with 2312 still open",
+  "The wide-character revision qualifies 294 of 2590 contracts, with 2296 still open",
   "Local output evidence is indexed by rust/api-parity/native-session.md; missing raw files do not become proof"
  ]
 }

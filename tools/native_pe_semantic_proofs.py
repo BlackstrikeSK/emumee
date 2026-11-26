@@ -17,6 +17,7 @@ CHECKERS = {
     'emumee.native-semantic.crt-data.v1': 'native_pe_semantic_crt_data',
     'emumee.native-semantic.winstrings.v1': 'native_pe_semantic_winstrings',
     'emumee.native-semantic.heap-checks.v1': 'native_pe_semantic_heap_checks',
+    'emumee.native-semantic.wide-chars.v1': 'native_pe_semantic_wide',
 }
 
 

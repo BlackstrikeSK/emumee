@@ -1,5 +1,15 @@
 # Native PE session checkpoint
 
+## Wide-character qualification (2026-11-26)
+
+The current qualification root is `output/rust-pe-wide-20261126-02/`. The ledger
+qualifies 294 of 2590 contracts, with 2296 open. The new 16 contracts cover
+the frozen installer participants for `wcschr`, `wcsncmp` and
+`IsDBCSLeadByte` across x86 and x64. The 228 contained controls include
+unreadable pointers, bounds and a unit crossing adjacent readable allocations.
+The same-release M10 matrix and M11 audit also recheck the existing eight
+semantic families. See `../../docs/native-pe/wide-character-contracts.md`.
+
 ## Guest heap validation and size qualification (2026-11-26)
 
 Current qualification root: `output/rust-pe-heap-checks-20261126/`. The ledger

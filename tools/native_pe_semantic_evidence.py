@@ -13,7 +13,8 @@ from pathlib import Path
 from native_pe_worklist import CLOSED_STATES, atomic_write, contract_key, validate_evidence
 
 ROOT = Path(__file__).resolve().parents[1]
-FAMILIES = ('literals', 'strlen', 'voids', 'locals', 'interlocked', 'crt_data', 'winstrings', 'heap_checks')
+FAMILIES = ('literals', 'strlen', 'voids', 'locals', 'interlocked', 'crt_data', 'winstrings',
+            'heap_checks', 'wide')
 
 
 def publish(root, index, ledger, *, qualifiers=None, evidence_path=None):

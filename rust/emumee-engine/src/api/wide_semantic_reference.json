@@ -1,0 +1,6018 @@
+{
+  "schema": 1,
+  "scope": "Independent frozen observations; no qualification or publication",
+  "source": "src/emumee/winstrings.py",
+  "source_sha256": "82e10d38a7a8fc521d9fbbe15ad0442d51b74d4d1e90eb16f48dfd6bc92255ec",
+  "contracts": [
+    [
+      "api-ms-win-core-localization-l1-2-0",
+      "IsDBCSLeadByte",
+      "function",
+      "x64"
+    ],
+    [
+      "api-ms-win-core-localization-l1-2-0",
+      "IsDBCSLeadByte",
+      "function",
+      "x86"
+    ],
+    [
+      "api-ms-win-crt-private-l1-1-0",
+      "wcschr",
+      "function",
+      "x64"
+    ],
+    [
+      "api-ms-win-crt-private-l1-1-0",
+      "wcschr",
+      "function",
+      "x86"
+    ],
+    [
+      "api-ms-win-crt-private-l1-1-0",
+      "wcsncmp",
+      "function",
+      "x64"
+    ],
+    [
+      "api-ms-win-crt-private-l1-1-0",
+      "wcsncmp",
+      "function",
+      "x86"
+    ],
+    [
+      "api-ms-win-crt-string-l1-1-0",
+      "wcsncmp",
+      "function",
+      "x64"
+    ],
+    [
+      "api-ms-win-crt-string-l1-1-0",
+      "wcsncmp",
+      "function",
+      "x86"
+    ],
+    [
+      "kernel32",
+      "IsDBCSLeadByte",
+      "function",
+      "x64"
+    ],
+    [
+      "kernel32",
+      "IsDBCSLeadByte",
+      "function",
+      "x86"
+    ],
+    [
+      "msvcrt",
+      "wcsncmp",
+      "function",
+      "x64"
+    ],
+    [
+      "msvcrt",
+      "wcsncmp",
+      "function",
+      "x86"
+    ],
+    [
+      "ucrtbase",
+      "wcschr",
+      "function",
+      "x64"
+    ],
+    [
+      "ucrtbase",
+      "wcschr",
+      "function",
+      "x86"
+    ],
+    [
+      "ucrtbase",
+      "wcsncmp",
+      "function",
+      "x64"
+    ],
+    [
+      "ucrtbase",
+      "wcsncmp",
+      "function",
+      "x86"
+    ]
+  ],
+  "cases": [
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "found-first",
+      "arguments": [
+        637538304,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538304,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "found-first",
+      "arguments": [
+        637538304,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538304,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "found-first",
+      "arguments": [
+        637538304,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538304,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "found-first",
+      "arguments": [
+        637538304,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538304,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "found-middle",
+      "arguments": [
+        637538304,
+        112
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538308,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "found-middle",
+      "arguments": [
+        637538304,
+        112
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538308,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "found-middle",
+      "arguments": [
+        637538304,
+        112
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538308,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "found-middle",
+      "arguments": [
+        637538304,
+        112
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538308,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "found-last",
+      "arguments": [
+        637538304,
+        97
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538312,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "found-last",
+      "arguments": [
+        637538304,
+        97
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538312,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "found-last",
+      "arguments": [
+        637538304,
+        97
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538312,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "found-last",
+      "arguments": [
+        637538304,
+        97
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538312,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "found-terminator",
+      "arguments": [
+        637538304,
+        0
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538314,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "found-terminator",
+      "arguments": [
+        637538304,
+        0
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538314,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "found-terminator",
+      "arguments": [
+        637538304,
+        0
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538314,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "found-terminator",
+      "arguments": [
+        637538304,
+        0
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538314,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "absent",
+      "arguments": [
+        637538304,
+        90
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "absent",
+      "arguments": [
+        637538304,
+        90
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "absent",
+      "arguments": [
+        637538304,
+        90
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "absent",
+      "arguments": [
+        637538304,
+        90
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "masked-wanted",
+      "arguments": [
+        637538304,
+        19071041
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538304,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "masked-wanted",
+      "arguments": [
+        637538304,
+        19071041
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538304,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "masked-wanted",
+      "arguments": [
+        637538304,
+        19071041
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538304,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "masked-wanted",
+      "arguments": [
+        637538304,
+        19071041
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538304,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 1,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "read-only",
+      "arguments": [
+        637538304,
+        112
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538308,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 1,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "read-only",
+      "arguments": [
+        637538304,
+        112
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538308,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 1,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "read-only",
+      "arguments": [
+        637538304,
+        112
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538308,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 1,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "read-only",
+      "arguments": [
+        637538304,
+        112
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 637538308,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "null-target",
+      "arguments": [
+        0,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "null-target",
+      "arguments": [
+        0,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "null-target",
+      "arguments": [
+        0,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "null-target",
+      "arguments": [
+        0,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "unreadable",
+      "arguments": [
+        637538304,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "unreadable",
+      "arguments": [
+        637538304,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "unreadable",
+      "arguments": [
+        637538304,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "unreadable",
+      "arguments": [
+        637538304,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "walks-off-mapping",
+      "arguments": [
+        637599740,
+        90
+      ],
+      "patches": [
+        {
+          "address": 637599740,
+          "hex": "41004200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "fce15beb177b60ae24c4581caffb16336b37d5e972450f97df8fd766900fdd04",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "walks-off-mapping",
+      "arguments": [
+        637599740,
+        90
+      ],
+      "patches": [
+        {
+          "address": 637599740,
+          "hex": "41004200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "fce15beb177b60ae24c4581caffb16336b37d5e972450f97df8fd766900fdd04",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "walks-off-mapping",
+      "arguments": [
+        637599740,
+        90
+      ],
+      "patches": [
+        {
+          "address": 637599740,
+          "hex": "41004200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "fce15beb177b60ae24c4581caffb16336b37d5e972450f97df8fd766900fdd04",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "walks-off-mapping",
+      "arguments": [
+        637599740,
+        90
+      ],
+      "patches": [
+        {
+          "address": 637599740,
+          "hex": "41004200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "fce15beb177b60ae24c4581caffb16336b37d5e972450f97df8fd766900fdd04",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": true,
+      "export": "wcschr",
+      "width": 4,
+      "label": "crosses-readable-regions",
+      "arguments": [
+        637599743,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637599743,
+          "hex": "4100"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "92bf0e3ee8a722ab11c9662c897d0cfdbe36a2a3e8663124ca347eb8b4f26362",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": true,
+      "export": "wcschr",
+      "width": 4,
+      "label": "crosses-readable-regions",
+      "arguments": [
+        637599743,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637599743,
+          "hex": "4100"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "92bf0e3ee8a722ab11c9662c897d0cfdbe36a2a3e8663124ca347eb8b4f26362",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": true,
+      "export": "wcschr",
+      "width": 8,
+      "label": "crosses-readable-regions",
+      "arguments": [
+        637599743,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637599743,
+          "hex": "4100"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "92bf0e3ee8a722ab11c9662c897d0cfdbe36a2a3e8663124ca347eb8b4f26362",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": true,
+      "export": "wcschr",
+      "width": 8,
+      "label": "crosses-readable-regions",
+      "arguments": [
+        637599743,
+        65
+      ],
+      "patches": [
+        {
+          "address": 637599743,
+          "hex": "4100"
+        }
+      ],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "92bf0e3ee8a722ab11c9662c897d0cfdbe36a2a3e8663124ca347eb8b4f26362",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcschr: inaccessible or unterminated string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "odd-aligned",
+      "arguments": [
+        637539073,
+        100
+      ],
+      "patches": [
+        {
+          "address": 637539073,
+          "hex": "4f00640064000000"
+        }
+      ],
+      "result": 637539075,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "cff0af75ee4a0c37231f4bb6fb70cae1e7e75ea27937e2ad7b0d3ba315eaa551",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "odd-aligned",
+      "arguments": [
+        637539073,
+        100
+      ],
+      "patches": [
+        {
+          "address": 637539073,
+          "hex": "4f00640064000000"
+        }
+      ],
+      "result": 637539075,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "cff0af75ee4a0c37231f4bb6fb70cae1e7e75ea27937e2ad7b0d3ba315eaa551",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "odd-aligned",
+      "arguments": [
+        637539073,
+        100
+      ],
+      "patches": [
+        {
+          "address": 637539073,
+          "hex": "4f00640064000000"
+        }
+      ],
+      "result": 637539075,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "cff0af75ee4a0c37231f4bb6fb70cae1e7e75ea27937e2ad7b0d3ba315eaa551",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "odd-aligned",
+      "arguments": [
+        637539073,
+        100
+      ],
+      "patches": [
+        {
+          "address": 637539073,
+          "hex": "4f00640064000000"
+        }
+      ],
+      "result": 637539075,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "cff0af75ee4a0c37231f4bb6fb70cae1e7e75ea27937e2ad7b0d3ba315eaa551",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "raw-code-unit",
+      "arguments": [
+        637539328,
+        55357
+      ],
+      "patches": [
+        {
+          "address": 637539328,
+          "hex": "3dd80000"
+        }
+      ],
+      "result": 637539328,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "907377ba5e1de506903c62633bbf12c81fd4dafffad75ab9e1ce765540981e37",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "raw-code-unit",
+      "arguments": [
+        637539328,
+        55357
+      ],
+      "patches": [
+        {
+          "address": 637539328,
+          "hex": "3dd80000"
+        }
+      ],
+      "result": 637539328,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "907377ba5e1de506903c62633bbf12c81fd4dafffad75ab9e1ce765540981e37",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "raw-code-unit",
+      "arguments": [
+        637539328,
+        55357
+      ],
+      "patches": [
+        {
+          "address": 637539328,
+          "hex": "3dd80000"
+        }
+      ],
+      "result": 637539328,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "907377ba5e1de506903c62633bbf12c81fd4dafffad75ab9e1ce765540981e37",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "raw-code-unit",
+      "arguments": [
+        637539328,
+        55357
+      ],
+      "patches": [
+        {
+          "address": 637539328,
+          "hex": "3dd80000"
+        }
+      ],
+      "result": 637539328,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "907377ba5e1de506903c62633bbf12c81fd4dafffad75ab9e1ce765540981e37",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": 4259905,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "exceeds-limit",
+      "arguments": [
+        637534208,
+        90
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "eb4039d50a27b977f23e838f892482b2f8b1186f0a712f60c0aaf37650536033",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcschr: string exceeds limit"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": 4259905,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 4,
+      "label": "exceeds-limit",
+      "arguments": [
+        637534208,
+        90
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "eb4039d50a27b977f23e838f892482b2f8b1186f0a712f60c0aaf37650536033",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcschr: string exceeds limit"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": 4259905,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "exceeds-limit",
+      "arguments": [
+        637534208,
+        90
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "eb4039d50a27b977f23e838f892482b2f8b1186f0a712f60c0aaf37650536033",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcschr: string exceeds limit"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": 4259905,
+      "protection": 3,
+      "split": false,
+      "export": "wcschr",
+      "width": 8,
+      "label": "exceeds-limit",
+      "arguments": [
+        637534208,
+        90
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": true,
+      "last_error": 305419896,
+      "memory_sha256": "eb4039d50a27b977f23e838f892482b2f8b1186f0a712f60c0aaf37650536033",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcschr: string exceeds limit"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "zero-count",
+      "arguments": [
+        0,
+        0,
+        0
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "zero-count",
+      "arguments": [
+        0,
+        0,
+        0
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "zero-count",
+      "arguments": [
+        0,
+        0,
+        0
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "zero-count",
+      "arguments": [
+        0,
+        0,
+        0
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "zero-count",
+      "arguments": [
+        0,
+        0,
+        0
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "zero-count",
+      "arguments": [
+        0,
+        0,
+        0
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "zero-count",
+      "arguments": [
+        0,
+        0,
+        0
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "zero-count",
+      "arguments": [
+        0,
+        0,
+        0
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "equal-same-pointer",
+      "arguments": [
+        637538304,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "equal-same-pointer",
+      "arguments": [
+        637538304,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "equal-same-pointer",
+      "arguments": [
+        637538304,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "equal-same-pointer",
+      "arguments": [
+        637538304,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "equal-same-pointer",
+      "arguments": [
+        637538304,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "equal-same-pointer",
+      "arguments": [
+        637538304,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "equal-same-pointer",
+      "arguments": [
+        637538304,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "equal-same-pointer",
+      "arguments": [
+        637538304,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "equal-distinct",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "equal-distinct",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "equal-distinct",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "equal-distinct",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "equal-distinct",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "equal-distinct",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "equal-distinct",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "equal-distinct",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "less",
+      "arguments": [
+        637538304,
+        637538560,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 4294967295,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "less",
+      "arguments": [
+        637538304,
+        637538560,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 4294967295,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "less",
+      "arguments": [
+        637538304,
+        637538560,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 4294967295,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "less",
+      "arguments": [
+        637538304,
+        637538560,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 4294967295,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "less",
+      "arguments": [
+        637538304,
+        637538560,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 4294967295,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "less",
+      "arguments": [
+        637538304,
+        637538560,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 4294967295,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "less",
+      "arguments": [
+        637538304,
+        637538560,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 4294967295,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "less",
+      "arguments": [
+        637538304,
+        637538560,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 4294967295,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "greater",
+      "arguments": [
+        637538560,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "greater",
+      "arguments": [
+        637538560,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "greater",
+      "arguments": [
+        637538560,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "greater",
+      "arguments": [
+        637538560,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "greater",
+      "arguments": [
+        637538560,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "greater",
+      "arguments": [
+        637538560,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "greater",
+      "arguments": [
+        637538560,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "greater",
+      "arguments": [
+        637538560,
+        637538304,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "count-stops-before-difference",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "count-stops-before-difference",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "count-stops-before-difference",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "count-stops-before-difference",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "count-stops-before-difference",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "count-stops-before-difference",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "count-stops-before-difference",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "count-stops-before-difference",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "empty-equal",
+      "arguments": [
+        637538816,
+        637538816,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538816,
+          "hex": "0000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "empty-equal",
+      "arguments": [
+        637538816,
+        637538816,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538816,
+          "hex": "0000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "empty-equal",
+      "arguments": [
+        637538816,
+        637538816,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538816,
+          "hex": "0000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "empty-equal",
+      "arguments": [
+        637538816,
+        637538816,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538816,
+          "hex": "0000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "empty-equal",
+      "arguments": [
+        637538816,
+        637538816,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538816,
+          "hex": "0000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "empty-equal",
+      "arguments": [
+        637538816,
+        637538816,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538816,
+          "hex": "0000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "empty-equal",
+      "arguments": [
+        637538816,
+        637538816,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538816,
+          "hex": "0000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "empty-equal",
+      "arguments": [
+        637538816,
+        637538816,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538816,
+          "hex": "0000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "unsigned-units",
+      "arguments": [
+        637539584,
+        637539840,
+        2
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "unsigned-units",
+      "arguments": [
+        637539584,
+        637539840,
+        2
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "unsigned-units",
+      "arguments": [
+        637539584,
+        637539840,
+        2
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "unsigned-units",
+      "arguments": [
+        637539584,
+        637539840,
+        2
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "unsigned-units",
+      "arguments": [
+        637539584,
+        637539840,
+        2
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "unsigned-units",
+      "arguments": [
+        637539584,
+        637539840,
+        2
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "unsigned-units",
+      "arguments": [
+        637539584,
+        637539840,
+        2
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "unsigned-units",
+      "arguments": [
+        637539584,
+        637539840,
+        2
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "single-unit-count",
+      "arguments": [
+        637539584,
+        637539840,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "single-unit-count",
+      "arguments": [
+        637539584,
+        637539840,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "single-unit-count",
+      "arguments": [
+        637539584,
+        637539840,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "single-unit-count",
+      "arguments": [
+        637539584,
+        637539840,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "single-unit-count",
+      "arguments": [
+        637539584,
+        637539840,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "single-unit-count",
+      "arguments": [
+        637539584,
+        637539840,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "single-unit-count",
+      "arguments": [
+        637539584,
+        637539840,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "single-unit-count",
+      "arguments": [
+        637539584,
+        637539840,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637539584,
+          "hex": "ffff0000"
+        },
+        {
+          "address": 637539840,
+          "hex": "01000000"
+        }
+      ],
+      "result": 1,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "9a3f7cedaf34a1506e84b1f952adc31fdb62c683be5e5d2ef663d2f1566e18b0",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 1,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "read-only",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 1,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "read-only",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 1,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "read-only",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 1,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "read-only",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 1,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "read-only",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 1,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "read-only",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 1,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "read-only",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 1,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "read-only",
+      "arguments": [
+        637538304,
+        637540096,
+        8
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637540096,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "484617d06de61ab38ad70b44cf35ae6ea11773bc735bc23947f2fa359940deab",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "null-first",
+      "arguments": [
+        0,
+        637538304,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "null-first",
+      "arguments": [
+        0,
+        637538304,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-string-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "null-first",
+      "arguments": [
+        0,
+        637538304,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "msvcrt.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "null-first",
+      "arguments": [
+        0,
+        637538304,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "null-first",
+      "arguments": [
+        0,
+        637538304,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "null-first",
+      "arguments": [
+        0,
+        637538304,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-string-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "null-first",
+      "arguments": [
+        0,
+        637538304,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "msvcrt.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "null-first",
+      "arguments": [
+        0,
+        637538304,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "null-second",
+      "arguments": [
+        637538304,
+        0,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "null-second",
+      "arguments": [
+        637538304,
+        0,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-string-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "null-second",
+      "arguments": [
+        637538304,
+        0,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "msvcrt.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "null-second",
+      "arguments": [
+        637538304,
+        0,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "null-second",
+      "arguments": [
+        637538304,
+        0,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "null-second",
+      "arguments": [
+        637538304,
+        0,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-string-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "null-second",
+      "arguments": [
+        637538304,
+        0,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "msvcrt.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "null-second",
+      "arguments": [
+        637538304,
+        0,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "unreadable",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "unreadable",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-string-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "unreadable",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "msvcrt.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "unreadable",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "unreadable",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "unreadable",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-string-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "unreadable",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "msvcrt.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "unreadable",
+      "arguments": [
+        637538304,
+        637538560,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        },
+        {
+          "address": 637538560,
+          "hex": "41006c007000680062000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "67edd75afe0281af04c8ff195b0eb0d46064af384019409d70d890d73dc65cc9",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "walks-off-mapping",
+      "arguments": [
+        637599740,
+        637599740,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637599740,
+          "hex": "41004200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "fce15beb177b60ae24c4581caffb16336b37d5e972450f97df8fd766900fdd04",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "walks-off-mapping",
+      "arguments": [
+        637599740,
+        637599740,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637599740,
+          "hex": "41004200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "fce15beb177b60ae24c4581caffb16336b37d5e972450f97df8fd766900fdd04",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-string-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "walks-off-mapping",
+      "arguments": [
+        637599740,
+        637599740,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637599740,
+          "hex": "41004200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "fce15beb177b60ae24c4581caffb16336b37d5e972450f97df8fd766900fdd04",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "msvcrt.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "walks-off-mapping",
+      "arguments": [
+        637599740,
+        637599740,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637599740,
+          "hex": "41004200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "fce15beb177b60ae24c4581caffb16336b37d5e972450f97df8fd766900fdd04",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "walks-off-mapping",
+      "arguments": [
+        637599740,
+        637599740,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637599740,
+          "hex": "41004200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "fce15beb177b60ae24c4581caffb16336b37d5e972450f97df8fd766900fdd04",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "walks-off-mapping",
+      "arguments": [
+        637599740,
+        637599740,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637599740,
+          "hex": "41004200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "fce15beb177b60ae24c4581caffb16336b37d5e972450f97df8fd766900fdd04",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-string-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "walks-off-mapping",
+      "arguments": [
+        637599740,
+        637599740,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637599740,
+          "hex": "41004200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "fce15beb177b60ae24c4581caffb16336b37d5e972450f97df8fd766900fdd04",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "msvcrt.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "walks-off-mapping",
+      "arguments": [
+        637599740,
+        637599740,
+        4
+      ],
+      "patches": [
+        {
+          "address": 637599740,
+          "hex": "41004200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "fce15beb177b60ae24c4581caffb16336b37d5e972450f97df8fd766900fdd04",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": true,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "crosses-readable-regions",
+      "arguments": [
+        637599743,
+        637599744,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637599743,
+          "hex": "414200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "dc6726a32591e7a3309423bc46c072bd5e96a36da7693a9137a4f29c685a8efa",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": true,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "crosses-readable-regions",
+      "arguments": [
+        637599743,
+        637599744,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637599743,
+          "hex": "414200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "dc6726a32591e7a3309423bc46c072bd5e96a36da7693a9137a4f29c685a8efa",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-string-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": true,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "crosses-readable-regions",
+      "arguments": [
+        637599743,
+        637599744,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637599743,
+          "hex": "414200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "dc6726a32591e7a3309423bc46c072bd5e96a36da7693a9137a4f29c685a8efa",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "msvcrt.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": true,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "crosses-readable-regions",
+      "arguments": [
+        637599743,
+        637599744,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637599743,
+          "hex": "414200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "dc6726a32591e7a3309423bc46c072bd5e96a36da7693a9137a4f29c685a8efa",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": true,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "crosses-readable-regions",
+      "arguments": [
+        637599743,
+        637599744,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637599743,
+          "hex": "414200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "dc6726a32591e7a3309423bc46c072bd5e96a36da7693a9137a4f29c685a8efa",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": true,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "crosses-readable-regions",
+      "arguments": [
+        637599743,
+        637599744,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637599743,
+          "hex": "414200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "dc6726a32591e7a3309423bc46c072bd5e96a36da7693a9137a4f29c685a8efa",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-string-l1-1-0.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": true,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "crosses-readable-regions",
+      "arguments": [
+        637599743,
+        637599744,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637599743,
+          "hex": "414200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "dc6726a32591e7a3309423bc46c072bd5e96a36da7693a9137a4f29c685a8efa",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "msvcrt.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": true,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "crosses-readable-regions",
+      "arguments": [
+        637599743,
+        637599744,
+        1
+      ],
+      "patches": [
+        {
+          "address": 637599743,
+          "hex": "414200"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "dc6726a32591e7a3309423bc46c072bd5e96a36da7693a9137a4f29c685a8efa",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcsncmp: inaccessible string"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "large-count-terminates",
+      "arguments": [
+        637538304,
+        637538304,
+        4294967295
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "large-count-terminates",
+      "arguments": [
+        637538304,
+        637538304,
+        4294967295
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "large-count-terminates",
+      "arguments": [
+        637538304,
+        637538304,
+        4294967295
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "large-count-terminates",
+      "arguments": [
+        637538304,
+        637538304,
+        4294967295
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "large-count-terminates",
+      "arguments": [
+        637538304,
+        637538304,
+        4294967295
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "large-count-terminates",
+      "arguments": [
+        637538304,
+        637538304,
+        4294967295
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "msvcrt",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "large-count-terminates",
+      "arguments": [
+        637538304,
+        637538304,
+        4294967295
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "ucrtbase",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "large-count-terminates",
+      "arguments": [
+        637538304,
+        637538304,
+        4294967295
+      ],
+      "patches": [
+        {
+          "address": 637538304,
+          "hex": "41006c007000680061000000"
+        }
+      ],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "1658d452e532871ac642f3707dafc62a290a7a172b388448b4faaba5d2b70343",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": 4259905,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "exceeds-limit",
+      "arguments": [
+        637534208,
+        637534208,
+        32768
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "eb4039d50a27b977f23e838f892482b2f8b1186f0a712f60c0aaf37650536033",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcsncmp: comparison exceeds limit"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": 4259905,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "exceeds-limit",
+      "arguments": [
+        637534208,
+        637534208,
+        32768
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "eb4039d50a27b977f23e838f892482b2f8b1186f0a712f60c0aaf37650536033",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-string-l1-1-0.wcsncmp: comparison exceeds limit"
+      ]
+    },
+    {
+      "module": "msvcrt",
+      "fill": 4259905,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "exceeds-limit",
+      "arguments": [
+        637534208,
+        637534208,
+        32768
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "eb4039d50a27b977f23e838f892482b2f8b1186f0a712f60c0aaf37650536033",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "msvcrt.wcsncmp: comparison exceeds limit"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": 4259905,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 4,
+      "label": "exceeds-limit",
+      "arguments": [
+        637534208,
+        637534208,
+        32768
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "eb4039d50a27b977f23e838f892482b2f8b1186f0a712f60c0aaf37650536033",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcsncmp: comparison exceeds limit"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-private-l1-1-0",
+      "fill": 4259905,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "exceeds-limit",
+      "arguments": [
+        637534208,
+        637534208,
+        32768
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "eb4039d50a27b977f23e838f892482b2f8b1186f0a712f60c0aaf37650536033",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-private-l1-1-0.wcsncmp: comparison exceeds limit"
+      ]
+    },
+    {
+      "module": "api-ms-win-crt-string-l1-1-0",
+      "fill": 4259905,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "exceeds-limit",
+      "arguments": [
+        637534208,
+        637534208,
+        32768
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "eb4039d50a27b977f23e838f892482b2f8b1186f0a712f60c0aaf37650536033",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "api-ms-win-crt-string-l1-1-0.wcsncmp: comparison exceeds limit"
+      ]
+    },
+    {
+      "module": "msvcrt",
+      "fill": 4259905,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "exceeds-limit",
+      "arguments": [
+        637534208,
+        637534208,
+        32768
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "eb4039d50a27b977f23e838f892482b2f8b1186f0a712f60c0aaf37650536033",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "msvcrt.wcsncmp: comparison exceeds limit"
+      ]
+    },
+    {
+      "module": "ucrtbase",
+      "fill": 4259905,
+      "protection": 3,
+      "split": false,
+      "export": "wcsncmp",
+      "width": 8,
+      "label": "exceeds-limit",
+      "arguments": [
+        637534208,
+        637534208,
+        32768
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "eb4039d50a27b977f23e838f892482b2f8b1186f0a712f60c0aaf37650536033",
+      "unsupported": true,
+      "legacy_diagnostics": [
+        "ucrtbase.wcsncmp: comparison exceeds limit"
+      ]
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-00000000",
+      "arguments": [
+        0
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-00000000",
+      "arguments": [
+        0
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-00000000",
+      "arguments": [
+        0
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-00000000",
+      "arguments": [
+        0
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-00000041",
+      "arguments": [
+        65
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-00000041",
+      "arguments": [
+        65
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-00000041",
+      "arguments": [
+        65
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-00000041",
+      "arguments": [
+        65
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-00000081",
+      "arguments": [
+        129
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-00000081",
+      "arguments": [
+        129
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-00000081",
+      "arguments": [
+        129
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-00000081",
+      "arguments": [
+        129
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-0000009f",
+      "arguments": [
+        159
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-0000009f",
+      "arguments": [
+        159
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-0000009f",
+      "arguments": [
+        159
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-0000009f",
+      "arguments": [
+        159
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-000000e0",
+      "arguments": [
+        224
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-000000e0",
+      "arguments": [
+        224
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-000000e0",
+      "arguments": [
+        224
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-000000e0",
+      "arguments": [
+        224
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-000000ff",
+      "arguments": [
+        255
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-000000ff",
+      "arguments": [
+        255
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-000000ff",
+      "arguments": [
+        255
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-000000ff",
+      "arguments": [
+        255
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-00000100",
+      "arguments": [
+        256
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-00000100",
+      "arguments": [
+        256
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-00000100",
+      "arguments": [
+        256
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-00000100",
+      "arguments": [
+        256
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-ffffffff",
+      "arguments": [
+        4294967295
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "value-ffffffff",
+      "arguments": [
+        4294967295
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-ffffffff",
+      "arguments": [
+        4294967295
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 3,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "value-ffffffff",
+      "arguments": [
+        4294967295
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "unreadable-mapping",
+      "arguments": [
+        129
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 4,
+      "label": "unreadable-mapping",
+      "arguments": [
+        129
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "api-ms-win-core-localization-l1-2-0",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "unreadable-mapping",
+      "arguments": [
+        129
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    },
+    {
+      "module": "kernel32",
+      "fill": null,
+      "protection": 0,
+      "split": false,
+      "export": "IsDBCSLeadByte",
+      "width": 8,
+      "label": "unreadable-mapping",
+      "arguments": [
+        129
+      ],
+      "patches": [],
+      "result": 0,
+      "pointer_result": false,
+      "last_error": 305419896,
+      "memory_sha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+      "unsupported": false,
+      "legacy_diagnostics": []
+    }
+  ]
+}

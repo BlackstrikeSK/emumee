@@ -13,6 +13,8 @@ pub(super) enum Call {
     Upper,
     Lower,
     Trim,
+    WideFind,
+    WideCompare,
     Oem,
     Unicode,
     Convert(bool),
@@ -52,6 +54,16 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T, C)
         "_wcslwr" if crt => {
             convention = C::Cdecl;
             (Call::Lower, 1, T::Pointer)
+        }
+        // The frozen string installer owns wcschr only for these two names;
+        // msvcrt keeps its own frozen CRT search handler.
+        "wcschr" if matches!(module, "ucrtbase" | "api-ms-win-crt-private-l1-1-0") => {
+            convention = C::Cdecl;
+            (Call::WideFind, 2, T::Pointer)
+        }
+        "wcsncmp" if crt => {
+            convention = C::Cdecl;
+            (Call::WideCompare, 3, T::U32)
         }
         "StrTrimW" if module == "shlwapi" => (Call::Trim, 2, T::U32),
         "StrCmpIA" | "StrCmpIW" if module == "shlwapi" => (
@@ -203,6 +215,19 @@ fn raw(engine: &Unicorn<Trace>, at: u64, count: i32, wide: bool) -> Option<Vec<u
     }
     None
 }
+// One readable guest code unit, with the frozen handler's own access rule:
+// a null address, an unmapped or unreadable page, or a unit crossing the end
+// of its region is absent rather than an error.
+fn code_unit(engine: &Unicorn<Trace>, at: u64) -> Option<u16> {
+    let memory = &engine.get_data().apis.memory;
+    let first = memory.region(at)?;
+    let second = memory.region(at.checked_add(1)?)?;
+    if first.mapping_id() != second.mapping_id() || !accessible(engine, at, 2, P::READ) {
+        return None;
+    }
+    let bytes = read(engine, at, 2).ok()?;
+    Some(u16::from_le_bytes([bytes[0], bytes[1]]))
+}
 fn text(engine: &Unicorn<Trace>, at: u64, count: i32, wide: bool) -> Option<String> {
     let b = raw(engine, at, count, wide)?;
     if wide {
@@ -244,6 +269,65 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 s.chars().count() as u64
             }
         }),
+        // The frozen handler walks one code unit at a time, stops at the first
+        // match or terminator, and reports an inaccessible or over-long string
+        // as a diagnostic with a zero result rather than failing the call.
+        Call::WideFind => {
+            let wanted = args[1] as u16;
+            for index in 0..=LIMIT as u64 {
+                let Some(at) = args[0].checked_add(index * 2) else {
+                    return Ok(unsupported(
+                        engine,
+                        "wcschr: inaccessible or unterminated string",
+                        0,
+                    ));
+                };
+                let Some(value) = code_unit(engine, at) else {
+                    return Ok(unsupported(
+                        engine,
+                        "wcschr: inaccessible or unterminated string",
+                        0,
+                    ));
+                };
+                if value == wanted {
+                    return Ok(at);
+                }
+                if value == 0 {
+                    return Ok(0);
+                }
+            }
+            unsupported(engine, "wcschr: string exceeds limit", 0)
+        }
+        // A zero count answers equal without reading either string, and the
+        // frozen result is the sign alone, not the code-unit difference.
+        Call::WideCompare => {
+            if args[2] == 0 {
+                return Ok(0);
+            }
+            for index in 0..args[2].min(LIMIT as u64 + 1) {
+                let pair = [args[0], args[1]].map(|base| {
+                    base.checked_add(index * 2)
+                        .and_then(|at| code_unit(engine, at))
+                });
+                let [Some(left), Some(right)] = pair else {
+                    return Ok(unsupported(engine, "wcsncmp: inaccessible string", 0));
+                };
+                if left != right {
+                    return Ok(if left < right {
+                        u64::from(u32::MAX)
+                    } else {
+                        1
+                    });
+                }
+                if left == 0 {
+                    return Ok(0);
+                }
+            }
+            if args[2] > LIMIT as u64 {
+                unsupported(engine, "wcsncmp: comparison exceeds limit", ());
+            }
+            0
+        }
         Call::Compare(wide) => {
             let flags = args[1] as u32;
             if flags & !0x30001 != 0 {

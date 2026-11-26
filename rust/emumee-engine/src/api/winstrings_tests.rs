@@ -230,3 +230,137 @@ fn frozen_windows_string_expanded_memory_and_null_controls_match_all_module_iden
         );
     }
 }
+#[test]
+fn frozen_wide_search_compare_and_lead_byte_match_every_module_identity() {
+    let reference: serde_json::Value =
+        serde_json::from_str(include_str!("wide_semantic_reference.json")).unwrap();
+    assert_eq!(
+        reference["source_sha256"],
+        digest(include_bytes!("../../../../src/emumee/winstrings.py")),
+        "Frozen string baseline changed; regenerate the wide observations deliberately"
+    );
+    assert_eq!(reference["contracts"].as_array().unwrap().len(), 16);
+    let cases = reference["cases"].as_array().unwrap();
+    assert_eq!(cases.len(), 228);
+    for (index, case) in cases.iter().enumerate() {
+        let arch = if case["width"] == 8 {
+            Architecture::X64
+        } else {
+            Architecture::X86
+        };
+        let export = case["export"].as_str().unwrap();
+        let module = case["module"].as_str().unwrap();
+        let mut engine = crate::new_engine(arch).unwrap();
+        engine
+            .mem_map(0x26000000, 0x10000, Prot::READ | Prot::WRITE)
+            .unwrap();
+        engine
+            .get_data_mut()
+            .apis
+            .memory
+            .map(
+                0x26000000,
+                0x10000,
+                P(case["protection"].as_u64().unwrap() as u8),
+                Some(4),
+                "independent frozen wide-character arena",
+            )
+            .unwrap();
+        let split = case["split"].as_bool().unwrap();
+        if split {
+            engine
+                .mem_map(0x26010000, 0x1000, Prot::READ | Prot::WRITE)
+                .unwrap();
+            engine
+                .get_data_mut()
+                .apis
+                .memory
+                .map(
+                    0x26010000,
+                    0x1000,
+                    P::RW,
+                    Some(4),
+                    "adjacent wide-character arena",
+                )
+                .unwrap();
+        }
+        if let Some(fill) = case["fill"].as_u64() {
+            let pattern = (fill as u32).to_le_bytes().repeat(0x4000);
+            engine.mem_write(0x26000000, &pattern).unwrap();
+        }
+        for patch in case["patches"].as_array().unwrap() {
+            engine
+                .mem_write(
+                    patch["address"].as_u64().unwrap(),
+                    &hex(patch["hex"].as_str().unwrap()),
+                )
+                .unwrap();
+        }
+        engine.get_data_mut().apis.last_error = 0x12345678;
+        let (call, argc, returns, convention) = definition(module, export).unwrap();
+        // The frozen installer registers the two CRT helpers as cdecl and the
+        // lead-byte probe with the ordinary stdcall Windows convention.
+        let expected_convention = if export == "IsDBCSLeadByte" {
+            C::Stdcall
+        } else {
+            C::Cdecl
+        };
+        assert_eq!(convention, expected_convention, "case {index}: {case}");
+        let arguments = case["arguments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_u64().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(argc, arguments.len());
+        let pointer = case["pointer_result"].as_bool().unwrap();
+        assert_eq!(
+            pointer,
+            matches!(returns, T::Pointer),
+            "case {index}: {case}"
+        );
+        let actual = invoke(&mut engine, &arguments, call).unwrap();
+        let mask = if pointer { u64::MAX } else { u32::MAX as u64 };
+        assert_eq!(
+            actual & mask,
+            case["result"].as_u64().unwrap(),
+            "case {index}: {case}"
+        );
+        assert_eq!(
+            u64::from(engine.get_data().apis.last_error),
+            case["last_error"].as_u64().unwrap(),
+            "case {index}: {case}"
+        );
+        assert_eq!(
+            digest(
+                &engine
+                    .mem_read_as_vec(0x26000000, if split { 0x11000 } else { 0x10000 })
+                    .unwrap()
+            ),
+            case["memory_sha256"],
+            "the frozen handlers never write guest memory: case {index}: {case}"
+        );
+        // The frozen report names the import; this model names the operation.
+        // Nothing else about the diagnostic may differ.
+        let expected = case["legacy_diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|message| {
+                let text = message.as_str().unwrap();
+                let prefix = format!("{module}.{export}: ");
+                format!("{export}: {}", text.strip_prefix(&prefix).unwrap())
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            engine.get_data().apis.winstrings,
+            expected,
+            "case {index}: {case}"
+        );
+        assert_eq!(
+            !expected.is_empty(),
+            case["unsupported"].as_bool().unwrap(),
+            "case {index}: {case}"
+        );
+    }
+}

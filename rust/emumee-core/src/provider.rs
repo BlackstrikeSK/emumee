@@ -1,7 +1,7 @@
 //! Synthetic guest PE providers. These are modeled export surfaces, not copies
 //! of Windows binaries or evidence that an unlisted Windows export is absent.
 use crate::pe::Architecture;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use thiserror::Error;
 mod integrated_reference;
 mod kernel;
@@ -49,6 +49,19 @@ pub fn image(
     module: &str,
     exports: &[(&str, u64)],
 ) -> Result<Vec<u8>, ProviderError> {
+    image_with_ordinals(architecture, base, module, exports, &[])
+}
+
+/// A provider with reviewed ordinal assignments. Unnumbered names occupy
+/// slots above the reviewed range, leaving gaps for unknown low ordinals.
+pub fn image_with_ordinals(
+    architecture: Architecture,
+    base: u64,
+    module: &str,
+    exports: &[(&str, u64)],
+    ordinals: &[(&str, u16)],
+) -> Result<Vec<u8>, ProviderError> {
+    const FIRST_NAMED_ONLY_SLOT: usize = 1023;
     let valid_name =
         |s: &str| !s.is_empty() && s.len() <= 128 && s.bytes().all(|b| b.is_ascii_graphic());
     // Each export owns a 16-byte jump stub, so the stub section takes a second
@@ -86,6 +99,34 @@ pub fn image(
     }
     let mut exports = exports.to_vec();
     exports.sort_unstable_by_key(|(name, _)| *name);
+    let mut explicit = BTreeMap::new();
+    let mut used = BTreeSet::new();
+    for &(name, ordinal) in ordinals {
+        if !(1..=FIRST_NAMED_ONLY_SLOT as u16).contains(&ordinal)
+            || !valid_name(name)
+            || !used.insert(ordinal)
+            || explicit.insert(name, ordinal as usize - 1).is_some()
+        {
+            return Err(ProviderError("invalid or duplicate reviewed ordinal"));
+        }
+    }
+    let mut named_only = FIRST_NAMED_ONLY_SLOT;
+    let slots: Vec<_> = exports
+        .iter()
+        .enumerate()
+        .map(|(index, (name, _))| {
+            if explicit.is_empty() {
+                index
+            } else if let Some(&slot) = explicit.get(name) {
+                slot
+            } else {
+                let slot = named_only;
+                named_only += 1;
+                slot
+            }
+        })
+        .collect();
+    let functions = slots.iter().copied().max().unwrap_or_default() + 1;
     let mut data = vec![0u8; directory + EDATA];
     data[..2].copy_from_slice(b"MZ");
     dword(&mut data, 0x3c, 0x80);
@@ -135,7 +176,11 @@ pub fn image(
     // Keep the original layout byte-for-byte for existing providers. A larger
     // ntoskrnl modeled surface needs disjoint export arrays; 256 stubs still
     // fit exactly in the dedicated .text page.
-    let (address_table, name_table, ordinal_table, mut string) = if exports.len() <= 128 {
+    let (address_table, name_table, ordinal_table, mut string) = if !explicit.is_empty() {
+        let names = 0x40 + functions * 4;
+        let indices = names + exports.len() * 4;
+        (0x40, names, indices, indices + exports.len() * 2)
+    } else if exports.len() <= 128 {
         (0x40usize, 0x240usize, 0x440usize, 0x600usize)
     } else if exports.len() <= 256 {
         (0x40usize, 0x440usize, 0x840usize, 0xa40usize)
@@ -150,13 +195,16 @@ pub fn image(
     string += directory;
     for (offset, value) in [
         (16, 1),
-        (20, exports.len() as u32),
+        (20, functions as u32),
         (24, exports.len() as u32),
         (28, (address_table + 0xe00) as u32),
         (32, (name_table + 0xe00) as u32),
         (36, (ordinal_table + 0xe00) as u32),
     ] {
         dword(&mut data, directory + offset, value);
+    }
+    if string + module.len() + 1 > data.len() {
+        return Err(ProviderError("export tables exceed image"));
     }
     dword(&mut data, directory + 0xc, (string + 0xe00) as u32);
     data[string..string + module.len()].copy_from_slice(module.as_bytes());
@@ -167,11 +215,11 @@ pub fn image(
         }
         dword(
             &mut data,
-            address_table + index * 4,
+            address_table + slots[index] * 4,
             0x1000 + index as u32 * 16,
         );
         dword(&mut data, name_table + index * 4, (string + 0xe00) as u32);
-        word(&mut data, ordinal_table + index * 2, index as u16);
+        word(&mut data, ordinal_table + index * 2, slots[index] as u16);
         data[string..string + name.len()].copy_from_slice(name.as_bytes());
         string += name.len() + 1;
         let at = 0x200 + index * 16;
@@ -199,6 +247,27 @@ pub fn image(
 mod tests {
     use super::*;
     use crate::pe::{ExportTarget, PeImage};
+
+    #[test]
+    fn reviewed_ordinals_reserve_gaps_and_do_not_reorder_names() {
+        for arch in [Architecture::X86, Architecture::X64] {
+            let routines = [("Other", 0x60000000), ("Reviewed", 0x60000010)];
+            let bytes = image_with_ordinals(
+                arch, 0x70000000, "ordinal.dll", &routines,
+                &[("Reviewed", 680), ("Unimplemented", 1)],
+            ).unwrap();
+            let pe = PeImage::parse(&bytes, "ordinal.dll").unwrap();
+            assert_eq!(pe.exports.len(), 2);
+            assert_eq!(pe.exports[0].ordinal, 680);
+            assert_eq!(pe.exports[0].names, ["Reviewed"]);
+            assert_eq!(pe.exports[1].ordinal, 1024);
+            assert_eq!(pe.exports[1].names, ["Other"]);
+            assert!(image_with_ordinals(
+                arch, 0x70000000, "ordinal.dll", &routines,
+                &[("Reviewed", 29), ("Other", 29)],
+            ).is_err());
+        }
+    }
     #[test]
     fn providers_have_checked_sorted_exports_and_pointer_width_correct_guest_jumps() {
         for arch in [Architecture::X86, Architecture::X64] {

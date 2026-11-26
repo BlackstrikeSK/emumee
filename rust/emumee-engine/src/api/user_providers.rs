@@ -4,6 +4,33 @@ use super::*;
 use anyhow::Context;
 use emumee_core::modules::ModuleOrigin;
 use std::collections::BTreeSet;
+use std::sync::OnceLock;
+
+#[derive(serde::Deserialize)]
+struct Inventory {
+    entries: Vec<ExportDeclaration>,
+}
+
+#[derive(serde::Deserialize)]
+struct ExportDeclaration {
+    module: String,
+    export: String,
+    ordinal: Option<u16>,
+}
+
+fn inventory() -> &'static [ExportDeclaration] {
+    static INVENTORY: OnceLock<Inventory> = OnceLock::new();
+    &INVENTORY.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../api-parity/legacy-inventory.json"))
+            .expect("compiled frozen native API inventory")
+    }).entries
+}
+
+pub(super) fn ordinal_name(module: &str, name: &str) -> Option<&'static str> {
+    let ordinal: u16 = name.strip_prefix('#')?.parse().ok()?;
+    inventory().iter().find(|entry| entry.module == module && entry.ordinal == Some(ordinal))
+        .map(|entry| entry.export.as_str())
+}
 
 pub(crate) fn initialize(engine: &mut Unicorn<Trace>) -> Result<()> {
     ensure!(
@@ -19,20 +46,15 @@ pub(crate) fn initialize(engine: &mut Unicorn<Trace>) -> Result<()> {
         .config()
         .system_directory
         .clone();
-    let inventory: serde_json::Value =
-        serde_json::from_str(include_str!("../../../api-parity/legacy-inventory.json"))?;
     let mut modules: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut known = BTreeSet::new();
     // Preserve conventional core identities even when the input has no imports.
     for module in ["kernel32", "kernelbase", "ntdll", "msvcrt"] {
         modules.entry(format!("{module}.dll")).or_default();
     }
-    for entry in inventory["entries"]
-        .as_array()
-        .context("Missing user API inventory")?
-    {
-        let module = entry["module"].as_str().context("Missing API module")?;
-        let name = entry["export"].as_str().context("Missing API export")?;
+    for entry in inventory() {
+        let module = entry.module.as_str();
+        let name = entry.export.as_str();
         if matches!(module, "ntoskrnl" | "hal" | "wdfldr" | "wdf01000") {
             continue;
         }
@@ -127,7 +149,17 @@ pub(crate) fn initialize(engine: &mut Unicorn<Trace>) -> Result<()> {
             0x1000 + stubs + 0x4000 + data_capacity.div_ceil(4096) as u64 * 4096;
         let base =
             dynamic_loader::place_image(engine, 0x74000000 + index as u64 * 0x100000, image_size)?;
-        let bytes = emumee_core::provider::image_with_mutable_data(architecture, base, &module, &exports, &data)?;
+        let bare_module = module.strip_suffix(".dll").unwrap_or(&module);
+        let ordinals: Vec<_> = inventory().iter()
+            .filter(|entry| entry.module == bare_module)
+            .filter_map(|entry| Some((entry.export.as_str(), entry.ordinal?)))
+            .collect();
+        let bytes = if ordinals.is_empty() {
+            emumee_core::provider::image_with_mutable_data(architecture, base, &module, &exports, &data)?
+        } else {
+            ensure!(data.is_empty(), "Reviewed ordinal and typed data provider layouts cannot be combined");
+            emumee_core::provider::image_with_ordinals(architecture, base, &module, &exports, &ordinals)?
+        };
         let pe = PeImage::parse(&bytes, &module)?;
         crate::map_image(engine, &pe, &bytes, base)?;
         crate::protect_image(engine, &pe)?;
@@ -146,4 +178,56 @@ pub(crate) fn initialize(engine: &mut Unicorn<Trace>) -> Result<()> {
         });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use emumee_core::modules::Resolution;
+
+    #[test]
+    fn frozen_ordinals_match_named_provider_addresses_and_dispatch_metadata() -> Result<()> {
+        for arch in [Architecture::X86, Architecture::X64] {
+            let mut engine = crate::new_engine(arch)?;
+            engine.get_data_mut().apis.target(arch, false)?;
+            crt_startup::initialize(&mut engine)?;
+            initialize(&mut engine)?;
+            let catalog = &engine.get_data().apis.modules;
+            let mut reviewed = BTreeSet::new();
+            for entry in inventory() {
+                let Some(ordinal) = entry.ordinal else { continue };
+                ensure!(reviewed.insert((&entry.module, ordinal)), "Duplicate declared ordinal");
+                let Some(module) = catalog.module(&entry.module)? else {
+                    ensure!(matches!(
+                        definition(arch, &entry.module, &entry.export).model,
+                        Model::Unsupported | Model::ExplicitUnsupported(_)
+                    ), "Missing catalog module: {}", entry.module);
+                    continue;
+                };
+                let number = catalog.resolve(&module.name, &ImportName::Ordinal { ordinal })?;
+                let named = catalog.resolve(&module.name, &ImportName::Name(entry.export.clone()))?;
+                match (number, named) {
+                    (Resolution::Found { address: actual, .. }, Resolution::Found { address: expected, .. }) => {
+                        ensure!(actual == expected, "Different addresses for {} #{}", module.name, ordinal);
+                    }
+                    (Resolution::MissingExport { .. }, Resolution::MissingExport { .. }) => {}
+                    result => bail!("Different ordinal and named routes for {} #{}: {result:?}", module.name, ordinal),
+                }
+                let by_number = definition(arch, &entry.module, &format!("#{ordinal}"));
+                let by_name = definition(arch, &entry.module, &entry.export);
+                ensure!(
+                    by_number.name == by_name.name && by_number.count == by_name.count
+                        && by_number.convention == by_name.convention,
+                    "Different dispatcher ABI for {} #{}", module.name, ordinal
+                );
+            }
+            for (module, ordinal) in [("msi32", 28), ("msi32", 30), ("sfc", 1), ("sfc", 3)] {
+                ensure!(matches!(
+                    catalog.resolve(module, &ImportName::Ordinal { ordinal })?,
+                    Resolution::MissingExport { .. }
+                ), "Unexpected catalog export {module} #{ordinal}");
+            }
+        }
+        Ok(())
+    }
 }

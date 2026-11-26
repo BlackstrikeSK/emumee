@@ -547,6 +547,7 @@ fn definition(architecture: Architecture, module: &str, name: &str) -> Binding {
         .strip_suffix(".dll")
         .or_else(|| module.strip_suffix(".exe"))
         .unwrap_or(&module);
+    let name = user_providers::ordinal_name(module, name).unwrap_or(name);
     let mut binding = Binding {
         name: format!("{module}.{name}"),
         model: Model::Unsupported,

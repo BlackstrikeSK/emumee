@@ -14,7 +14,7 @@ from native_pe_worklist import CLOSED_STATES, atomic_write, contract_key, valida
 
 ROOT = Path(__file__).resolve().parents[1]
 FAMILIES = ('literals', 'strlen', 'voids', 'locals', 'interlocked', 'crt_data', 'winstrings',
-            'heap_checks', 'wide')
+            'heap_checks', 'wide', 'ordinals', 'allocation_queries', 'crt_float', 'psapi_misses')
 
 
 def publish(root, index, ledger, *, qualifiers=None, evidence_path=None):

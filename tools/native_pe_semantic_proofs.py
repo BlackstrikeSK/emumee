@@ -18,6 +18,10 @@ CHECKERS = {
     'emumee.native-semantic.winstrings.v1': 'native_pe_semantic_winstrings',
     'emumee.native-semantic.heap-checks.v1': 'native_pe_semantic_heap_checks',
     'emumee.native-semantic.wide-chars.v1': 'native_pe_semantic_wide',
+    'emumee.native-semantic.literal-ordinals.v1': 'native_pe_semantic_ordinals',
+    'emumee.native-semantic.allocation-queries.v1': 'native_pe_semantic_allocation_queries',
+    'emumee.native-semantic.crt-float.v1': 'native_pe_semantic_crt_float',
+    'emumee.native-semantic.psapi-misses.v1': 'native_pe_semantic_psapi_misses',
 }
 
 

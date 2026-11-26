@@ -1,5 +1,24 @@
 # Native PE session checkpoint
 
+## Floating math and doubled PSAPI spellings (2026-11-26)
+
+The current receipt root is `output/rust-pe-math-psapi-20261126/`. The audit has 326 closed
+and 2264 open contracts. Six are new MSVCRT floating-point models, and 16
+doubled PSAPI width spellings stay in the denominator with affirmative
+evidence that the frozen runner does not implement them. This release
+reuses the same runtime binaries. See `../../docs/native-pe/floating-math-contracts.md`
+and `../../docs/native-pe/psapi-width-misses.md`.
+
+## Frozen ordinals and allocation queries (2026-11-26)
+
+The current qualification root is `output/rust-pe-ordinals-20261126-02/`. The ledger
+qualifies 304 of 2590 contracts, with 2286 open. The new claims cover the
+MSI and SFC placeholder ordinals and three allocation queries on x86 and x64.
+Generated providers now keep the frozen ordinal numbers instead of deriving
+them from names. The registration gate is current and the remaining global
+gates still apply. See `../../docs/native-pe/frozen-ordinal-contracts.md` and
+`../../docs/native-pe/allocation-query-contracts.md`.
+
 ## Wide-character qualification (2026-11-26)
 
 The current qualification root is `output/rust-pe-wide-20261126-02/`. The ledger

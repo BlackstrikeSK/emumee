@@ -1,5 +1,15 @@
 # Native PE session checkpoint
 
+## OLE Automation and CRT memory (2026-11-26)
+
+The same release is qualified under `output/rust-pe-oleaut32-20261126/`, covering 346 of 2590
+contracts with 2244 open. Twelve new rows cover BSTR allocation and
+VARIANT initialization through named and numbered imports. Eight cover
+MSVCRT copying, moving, filling and comparing. The 86 new submitted
+controls use pinned legacy handlers and explicit oracles for retained
+Rust behavior. See `../../docs/native-pe/oleaut32-contracts.md` and
+`../../docs/native-pe/crt-memory-contracts.md`.
+
 ## Floating math and doubled PSAPI spellings (2026-11-26)
 
 The current receipt root is `output/rust-pe-math-psapi-20261126/`. The audit has 326 closed

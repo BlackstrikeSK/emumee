@@ -152,17 +152,13 @@ Evidence-backed partial closure is allowed; zero open contracts and every
 required gate remain necessary for completion. The earlier permanently-all-open
 receipt was an accounting snapshot, not satisfaction of M11's exit test.
 
-Eight semantic qualifiers now publish through one atomic family publisher:
-`tools/native_pe_semantic_strlen.py`, `_literals`, `_voids`, `_locals`,
-`_interlocked`, `_crt_data`, `_winstrings` and `_heap_checks`. Each one pins the
-frozen legacy source, regenerates its own contained guests from the reference,
-and checks arguments, return values, last error, memory artifacts and
-diagnostics against the one release build that carries them. Together they close
-278 of 2590 contracts -- 210 frozen placeholders, 56 models and 12 accepted
-intentional changes -- and 2312 rows stay open. Only independently checked
-qualification and published source-bound evidence close a row; tests or
-dispatcher presence alone do not. Exact gate and proof semantics:
-`../../docs/native-pe/m11-closure-audit.md`.
+Seventeen semantic qualifiers publish through the atomic family publisher.
+The current audit closes 382 of 2590 contracts, leaving 2208 open. The closed
+set includes 214 frozen placeholders, 96 verified models, 56 accepted
+intentional changes and 16 spellings with affirmative inapplicability
+evidence. The source validation, release matrix and closure audit are under
+`output/rust-pe-user-shlwapi-20261126/`. See `native-session.md` for the family receipts and
+`../../docs/native-pe/m11-closure-audit.md` for the gate and proof semantics.
 
 The heap-check family carries a real behavioral fix rather than only accounting:
 `HeapValidate` and `RtlSizeHeap` now verify guest read access, so a live block

@@ -1,5 +1,13 @@
 # Native PE session checkpoint
 
+## User identity and SHLWAPI queries (2026-11-26)
+
+The same release is qualified under `output/rust-pe-user-shlwapi-20261126/`, covering 382 of 2590
+contracts with 2208 open. Sixteen new rows cover pointer transforms,
+current process and thread identities, and last-error reads. Twenty cover SHLWAPI path and string queries on both architectures
+and character widths. See `../../docs/native-pe/user-identity-contracts.md`
+and `../../docs/native-pe/shlwapi-query-contracts.md`.
+
 ## OLE Automation and CRT memory (2026-11-26)
 
 The same release is qualified under `output/rust-pe-oleaut32-20261126/`, covering 346 of 2590

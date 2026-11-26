@@ -24,6 +24,8 @@ CHECKERS = {
     'emumee.native-semantic.psapi-misses.v1': 'native_pe_semantic_psapi_misses',
     'emumee.native-semantic.oleaut32.v1': 'native_pe_semantic_oleaut32',
     'emumee.native-semantic.crt-memory.v1': 'native_pe_semantic_crt_memory',
+    'emumee.native-semantic.user-identity.v1': 'native_pe_semantic_user_identity',
+    'emumee.native-semantic.shlwapi-queries.v1': 'native_pe_semantic_shlwapi_queries',
 }
 
 

@@ -1,5 +1,12 @@
 # Native PE session checkpoint
 
+## User memory, BSTR release and debugger observation (2026-11-26)
+
+The rebuilt release is qualified under `output/rust-pe-next-runtime-20261126/`, covering 402 of
+2590 contracts with 2188 open. The 20 new rows cover BSTR retirement,
+`SetLastError`, user-mode Rtl byte operations and the debugger observation.
+See `../../docs/native-pe/user-memory-void-contracts.md`.
+
 ## User identity and SHLWAPI queries (2026-11-26)
 
 The same release is qualified under `output/rust-pe-user-shlwapi-20261126/`, covering 382 of 2590

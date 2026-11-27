@@ -26,6 +26,7 @@ CHECKERS = {
     'emumee.native-semantic.crt-memory.v1': 'native_pe_semantic_crt_memory',
     'emumee.native-semantic.user-identity.v1': 'native_pe_semantic_user_identity',
     'emumee.native-semantic.shlwapi-queries.v1': 'native_pe_semantic_shlwapi_queries',
+    'emumee.native-semantic.user-memory-voids.v1': 'native_pe_semantic_user_memory_voids',
 }
 
 

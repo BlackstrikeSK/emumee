@@ -1205,7 +1205,7 @@ fn definition(architecture: Architecture, module: &str, name: &str) -> Binding {
         }
         ("kernel32" | "kernelbase", "GetCurrentProcessId") => (Model::Pid, 0, C::Stdcall, T::U32),
         ("kernel32" | "kernelbase", "GetLastError") => (Model::LastError, 0, C::Stdcall, T::U32),
-        ("kernel32" | "kernelbase", "SetLastError") => (Model::SetError, 1, C::Stdcall, T::U32),
+        ("kernel32" | "kernelbase", "SetLastError") => (Model::SetError, 1, C::Stdcall, T::Void),
         ("kernel32" | "kernelbase", "Sleep") => (Model::Sleep, 1, C::Stdcall, T::U32),
         ("kernel32" | "kernelbase", "GetTickCount") => (Model::Tick32, 0, C::Stdcall, T::U32),
         ("kernel32" | "kernelbase", "GetTickCount64") => (Model::Tick64, 0, C::Stdcall, T::U64),
@@ -1274,12 +1274,12 @@ fn definition(architecture: Architecture, module: &str, name: &str) -> Binding {
         }
         ("ntoskrnl", "ZwClose" | "NtClose") => (Model::CloseKernelHandle, 1, C::Stdcall, T::U32),
         ("ntoskrnl", "DbgPrompt") => (Model::Prompt, 3, C::Stdcall, T::U32),
-        ("ntoskrnl" | "ntdll" | "kernel32", "RtlMoveMemory" | "RtlCopyMemory") => {
-            (Model::Copy, 3, C::Stdcall, T::U32)
+        ("ntoskrnl", "RtlMoveMemory" | "RtlCopyMemory") => (Model::Copy, 3, C::Stdcall, T::U32),
+        ("ntoskrnl", "RtlZeroMemory") => (Model::Zero, 2, C::Stdcall, T::U32),
+        ("ntdll" | "kernel32", "RtlMoveMemory" | "RtlCopyMemory") => {
+            (Model::Copy, 3, C::Stdcall, T::Void)
         }
-        ("ntoskrnl" | "ntdll" | "kernel32", "RtlZeroMemory") => {
-            (Model::Zero, 2, C::Stdcall, T::U32)
-        }
+        ("ntdll" | "kernel32", "RtlZeroMemory") => (Model::Zero, 2, C::Stdcall, T::Void),
         ("ntoskrnl" | "ntdll" | "kernel32", "RtlFillMemory") => {
             (Model::Fill, 3, C::Stdcall, T::U32)
         }
@@ -2135,6 +2135,10 @@ pub(super) fn dispatch(engine: &mut Unicorn<Trace>, pc: u64) -> Result<()> {
                 Some("terminates_current_process")
             } else if matches!(binding.model, Model::TerminateSystemThread) && result.is_ok() {
                 Some("terminates_current_thread")
+            } else if matches!(binding.model, Model::UserRuntime(user_runtime::Call::Debugger))
+                && result.is_ok()
+            {
+                Some("virtual_debugger_check")
             } else if matches!(binding.model, Model::LegacyLiteral(_) | Model::LegacyVoid) {
                 Some("frozen_legacy_placeholder")
             } else {
@@ -2181,5 +2185,28 @@ pub(crate) fn timer_test_pool(
             &[kind, 128, u32::from_le_bytes(*b"Time").into()],
         ),
         None => pool::call(engine, Model::PoolFree, &[address]),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn reviewed_user_void_helpers_preserve_their_abi() {
+    for architecture in [Architecture::X86, Architecture::X64] {
+        for module in ["kernel32", "ntdll"] {
+            for (export, count) in [
+                ("RtlCopyMemory", 3),
+                ("RtlMoveMemory", 3),
+                ("RtlZeroMemory", 2),
+            ] {
+                let binding = definition(architecture, module, export);
+                assert_eq!(binding.count, count);
+                assert!(binding.returns == T::Void);
+            }
+        }
+        for module in ["kernel32", "kernelbase"] {
+            let binding = definition(architecture, module, "SetLastError");
+            assert_eq!(binding.count, 1);
+            assert!(binding.returns == T::Void);
+        }
     }
 }

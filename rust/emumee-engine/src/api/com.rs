@@ -214,11 +214,10 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T)> {
         ("ole32" | "combase", "StringFromCLSID") => (StringFromCLSID, 2, T::U32),
         ("rpcrt4", "UuidCreate") => (UuidCreate, 1, T::U32),
         ("rpcrt4", "UuidToStringA") => (UuidToString, 2, T::U32),
-        // oleaut32 is routinely imported by ordinal.
-        ("oleaut32", "SysAllocString" | "#2") => (SysAllocString, 1, T::Pointer),
-        ("oleaut32", "SysAllocStringLen" | "#4") => (SysAllocStringLen, 2, T::Pointer),
-        ("oleaut32", "SysFreeString" | "#6") => (SysFreeString, 1, T::Void),
-        ("oleaut32", "SysAllocStringByteLen" | "#8") => (SysAllocStringByteLen, 2, T::Pointer),
+        ("oleaut32", "SysAllocString") => (SysAllocString, 1, T::Pointer),
+        ("oleaut32", "SysAllocStringLen") => (SysAllocStringLen, 2, T::Pointer),
+        ("oleaut32", "SysFreeString") => (SysFreeString, 1, T::Void),
+        ("oleaut32", "SysAllocStringByteLen") => (SysAllocStringByteLen, 2, T::Pointer),
         ("oleaut32", "VariantInit") => (VariantInit, 1, T::Void),
         ("com_api", "IUnknown.QueryInterface") => (QueryInterface, 3, T::U32),
         ("com_api", "IUnknown.AddRef") => (AddRef, 1, T::U32),
@@ -335,12 +334,19 @@ fn alloc_bstr(engine: &mut Unicorn<Trace>, units: &[u16]) -> Result<u64> {
     Ok(base + 4)
 }
 
+fn bstr_allocation_base(pointer: u64) -> Result<u64> {
+    pointer
+        .checked_sub(4)
+        .filter(|&base| base != 0)
+        .ok_or_else(|| anyhow::anyhow!("Invalid BSTR pointer"))
+}
+
 /// Read a BSTR's units using its length prefix.
 fn read_bstr(engine: &Unicorn<Trace>, bstr: u64) -> Result<Vec<u16>> {
     if bstr == 0 {
         return Ok(Vec::new());
     }
-    let length = u32::from_le_bytes(read(engine, bstr - 4, 4)?.try_into().unwrap());
+    let length = u32::from_le_bytes(read(engine, bstr_allocation_base(bstr)?, 4)?.try_into().unwrap());
     ensure!(length <= 1 << 20, "BSTR length exceeds its modeled bound");
     let bytes = read(engine, bstr, length as u64)?;
     Ok(bytes
@@ -646,7 +652,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
         }
         Call::SysFreeString => {
             if args[0] != 0 {
-                heap::release(engine, args[0] - 4)?;
+                heap::release(engine, bstr_allocation_base(args[0])?)?;
             }
             Ok(0)
         }
@@ -659,5 +665,32 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             put(engine, args[0], &vec![0u8; size])?;
             Ok(0)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn malformed_bstr_prefixes_are_refused_before_memory_or_heap_access() -> Result<()> {
+        for architecture in [Architecture::X86, Architecture::X64] {
+            let mut engine = crate::new_engine(architecture)?;
+            assert_eq!(invoke(&mut engine, &[0], Call::SysFreeString)?, 0);
+            assert!(read_bstr(&engine, 0)?.is_empty());
+            for pointer in 1..=4 {
+                assert_eq!(
+                    invoke(&mut engine, &[pointer], Call::SysFreeString)
+                        .unwrap_err()
+                        .to_string(),
+                    "Invalid BSTR pointer"
+                );
+                assert_eq!(
+                    read_bstr(&engine, pointer).unwrap_err().to_string(),
+                    "Invalid BSTR pointer"
+                );
+            }
+        }
+        Ok(())
     }
 }

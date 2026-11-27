@@ -663,17 +663,17 @@ fn default_locale() -> String {
 fn default_session_id() -> u32 {
     1
 }
-/// Primary LANGID for the bounded set of admitted locales. Matches the locales
-/// the full-persona validator accepts; an unknown tag falls back to en-US, as
-/// the legacy thread UI-language model does.
+#[path = "frozen_windows_languages.rs"]
+mod frozen_windows_languages;
+
+/// Resolve the configured tag through the frozen Windows UI-language table.
 pub fn locale_langid(tag: &str) -> u16 {
-    match tag.to_ascii_lowercase().replace('_', "-").as_str() {
-        "en-us" => 0x0409,
-        "en-gb" => 0x0809,
-        "de-de" => 0x0407,
-        "fr-fr" => 0x040c,
-        _ => 0x0409,
-    }
+    let canonical = tag.to_ascii_lowercase().replace('_', "-");
+    let table = frozen_windows_languages::LANGIDS;
+    table
+        .binary_search_by(|(tag, _)| tag.cmp(&canonical.as_str()))
+        .map(|index| table[index].1)
+        .unwrap_or(0x0409)
 }
 impl PersonaConfig {
     /// Explicit generated literals for harmless tests; never host defaults.
@@ -2041,4 +2041,16 @@ mod tests {
             );
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn frozen_windows_languages_preserve_known_tags_and_unknown_fallback() {
+    assert_eq!(locale_langid("ja-JP"), 0x0411);
+    assert_eq!(locale_langid("FR_fr"), 0x040c);
+    assert_eq!(locale_langid("pt-BR"), 0x0416);
+    assert_eq!(locale_langid("en-GB"), 0x0809);
+    assert_eq!(locale_langid("zz-XX"), 0x0409);
+    let tags = frozen_windows_languages::LANGIDS;
+    assert!(tags.windows(2).all(|pair| pair[0].0 < pair[1].0));
 }

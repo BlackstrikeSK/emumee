@@ -1,5 +1,13 @@
 # Native PE session checkpoint
 
+## Locale and code-page queries (2026-11-27)
+
+The rebuilt release is qualified under `output/rust-pe-locale-20261126/`, covering 426 of
+2590 contracts with 2164 open. The 24 new rows cover configured locale
+defaults, locale validity, and code-page queries. The immutable locale
+table matches the effective frozen UI-language hook. See
+`../../docs/native-pe/locale-codepage-contracts.md`.
+
 ## User memory, BSTR release and debugger observation (2026-11-26)
 
 The rebuilt release is qualified under `output/rust-pe-next-runtime-20261126/`, covering 402 of

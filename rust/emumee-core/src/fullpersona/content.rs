@@ -404,6 +404,7 @@ pub(super) fn projection(
         hostname: p["hostname"].as_str().unwrap().into(),
         domain: p["domain"].as_str().unwrap().into(),
         user_name: user.into(),
+        user_is_admin: p["user_is_admin"].as_bool().unwrap(),
         user_profile: format!(r"C:\Users\{user}"),
         current_directory: p["current_dir"].as_str().unwrap().into(),
         windows_directory: r"C:\Windows".into(),

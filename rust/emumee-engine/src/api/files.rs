@@ -228,6 +228,9 @@ pub(super) fn close(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
     if let Some(value) = super::user_runtime::close(engine, args[0]) {
         return Ok(value);
     }
+    if engine.get_data_mut().apis.security.close_token(args[0]) {
+        return Ok(1);
+    }
     if let Some(value) = console::close(engine, args[0])? {
         return Ok(value);
     }

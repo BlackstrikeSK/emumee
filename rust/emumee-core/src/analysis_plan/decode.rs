@@ -164,6 +164,7 @@ pub(super) fn named_fields(value: &Value) -> Result<()> {
                 "hostname",
                 "domain",
                 "user_name",
+                "user_is_admin",
                 "user_profile",
                 "current_directory",
                 "windows_directory",

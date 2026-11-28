@@ -25,6 +25,9 @@ pub(super) enum Call {
     Lcid,
     LangId,
     UiLanguage,
+    SetThreadUiLanguage,
+    GetThreadUiLanguage,
+    SetThreadPreferredUiLanguages,
     ValidLocale,
     SessionId,
     PackageId,
@@ -41,6 +44,7 @@ pub(crate) struct State {
     pub model: Persona,
     command_lines: BTreeMap<(u64, u8), StableText>,
     environment_blocks: blocks::State,
+    thread_ui_languages: BTreeMap<u64, u16>,
 }
 impl State {
     pub(crate) fn new(model: Persona) -> Self {
@@ -48,6 +52,7 @@ impl State {
             model,
             command_lines: BTreeMap::new(),
             environment_blocks: blocks::State::default(),
+            thread_ui_languages: BTreeMap::new(),
         }
     }
     pub(crate) fn fixture() -> Self {
@@ -67,6 +72,17 @@ impl State {
             .expect("validated generated process literals");
         Ok(Self::new(model))
     }
+    fn thread_ui_language(&self, thread: u64) -> u16 {
+        self.thread_ui_languages
+            .get(&thread)
+            .copied()
+            .unwrap_or_else(|| self.model.langid())
+    }
+
+    pub(super) fn retire_thread(&mut self, thread: u64) {
+        self.thread_ui_languages.remove(&thread);
+    }
+
     pub(crate) fn environment_blocks_report(&self) -> EnvironmentBlockReport {
         blocks::report(self)
     }
@@ -185,6 +201,14 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T)> {
         "GetSystemDefaultUILanguage" | "GetUserDefaultUILanguage" if localization => {
             (Call::UiLanguage, 0, T::U32)
         }
+        "SetThreadUILanguage" if localization => (Call::SetThreadUiLanguage, 1, T::U32),
+        "SetThreadUILanguageStub" if module == "ext-ms-win-fsutilext-ulib-l1-1-0" => {
+            (Call::SetThreadUiLanguage, 1, T::U32)
+        }
+        "GetThreadUILanguage" if localization => (Call::GetThreadUiLanguage, 0, T::U32),
+        "SetThreadPreferredUILanguages" if localization => {
+            (Call::SetThreadPreferredUiLanguages, 3, T::U32)
+        }
         "IsValidLocale" if system => (Call::ValidLocale, 2, T::U32),
         "WTSGetActiveConsoleSessionId" if kernel => (Call::SessionId, 0, T::U32),
         "GetCurrentPackageId" if kernel => (Call::PackageId, 2, T::U32),
@@ -195,6 +219,28 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T)> {
         _ => return None,
     })
 }
+fn requested_thread_ui_language(value: u64) -> Option<u16> {
+    u16::try_from(value)
+        .ok()
+        .filter(|id| *id == 0 || persona::is_known_windows_langid(*id))
+}
+
+fn console_filter_request(args: &[u64]) -> bool {
+    args[0] as u32 == 0x100 && args[1] == 0 && args[2] == 0
+}
+
+pub(super) fn thread_ui_effect(call: Call, args: &[u64]) -> Option<&'static str> {
+    match call {
+        Call::SetThreadUiLanguage if requested_thread_ui_language(args[0]).is_none() => {
+            Some("unsupported_thread_ui_language")
+        }
+        Call::SetThreadPreferredUiLanguages if !console_filter_request(args) => {
+            Some("unsupported_thread_ui_preference")
+        }
+        _ => None,
+    }
+}
+
 fn input(engine: &Unicorn<Trace>, address: u64, encoding: Encoding) -> Result<String> {
     if address == 0 {
         return Err(PersonaError {
@@ -458,6 +504,35 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             Call::Lcid => Ok(engine.get_data().apis.persona.model.lcid().into()),
             Call::LangId | Call::UiLanguage => {
                 Ok(engine.get_data().apis.persona.model.langid().into())
+            }
+            Call::GetThreadUiLanguage => Ok(engine
+                .get_data()
+                .apis
+                .persona
+                .thread_ui_language(crate::threads::current_id(engine))
+                .into()),
+            Call::SetThreadUiLanguage => {
+                let thread = crate::threads::current_id(engine);
+                let state = &mut engine.get_data_mut().apis;
+                match requested_thread_ui_language(args[0]) {
+                    Some(0) => {
+                        state.persona.thread_ui_languages.remove(&thread);
+                        Ok(state.persona.model.langid().into())
+                    }
+                    Some(id) => {
+                        state.persona.thread_ui_languages.insert(thread, id);
+                        Ok(id.into())
+                    }
+                    None => {
+                        state.last_error = 87;
+                        Ok(state.persona.thread_ui_language(thread).into())
+                    }
+                }
+            }
+            Call::SetThreadPreferredUiLanguages => {
+                let supported = console_filter_request(args);
+                engine.get_data_mut().apis.last_error = if supported { 0 } else { 87 };
+                Ok(u64::from(supported))
             }
             Call::ValidLocale => {
                 // LCID_INSTALLED and LCID_SUPPORTED are the only modeled

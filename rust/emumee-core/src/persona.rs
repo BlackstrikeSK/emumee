@@ -289,6 +289,8 @@ pub struct PersonaConfig {
     pub hostname: String,
     pub domain: String,
     pub user_name: String,
+    #[serde(default)]
+    pub user_is_admin: bool,
     pub user_profile: String,
     pub current_directory: String,
     pub windows_directory: String,
@@ -675,6 +677,10 @@ pub fn locale_langid(tag: &str) -> u16 {
         .map(|index| table[index].1)
         .unwrap_or(0x0409)
 }
+pub fn is_known_windows_langid(value: u16) -> bool {
+    frozen_windows_languages::LANGIDS.iter().any(|&(_, langid)| langid == value)
+}
+
 impl PersonaConfig {
     /// Explicit generated literals for harmless tests; never host defaults.
     pub fn fixture() -> Self {
@@ -682,6 +688,7 @@ impl PersonaConfig {
             hostname: "DESKTOP-7F4M2Q9".into(),
             domain: "WORKGROUP".into(),
             user_name: "Alex".into(),
+            user_is_admin: false,
             user_profile: r"C:\Users\Alex".into(),
             current_directory: r"C:\Users\Alex\Downloads".into(),
             windows_directory: r"C:\Windows".into(),

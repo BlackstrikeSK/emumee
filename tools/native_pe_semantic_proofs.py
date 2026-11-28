@@ -28,6 +28,9 @@ CHECKERS = {
     'emumee.native-semantic.shlwapi-queries.v1': 'native_pe_semantic_shlwapi_queries',
     'emumee.native-semantic.user-memory-voids.v1': 'native_pe_semantic_user_memory_voids',
     'emumee.native-semantic.locale-codepages.v1': 'native_pe_semantic_locale_codepages',
+    'emumee.native-semantic.persona-administrator.v1': 'native_pe_semantic_persona_administrator',
+    'emumee.native-semantic.thread-ui-language.v1': 'native_pe_semantic_thread_ui_language',
+    'emumee.native-semantic.version-condition.v1': 'native_pe_semantic_version_condition',
 }
 
 

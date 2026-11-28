@@ -217,42 +217,44 @@ pub fn m6_version_probe(
             p.dword(numbers + 8, BUILD | 0xf000_0000);
         }
         K::Condition => {
-            // One slot per call, at three bits per slot.
+            let marker = 1u64 << 63;
+            // One selected slot, along with the frozen high-bit marker.
             let args = condition_args(0, VER_MAJORVERSION, VER_GREATER_EQUAL);
             p.call(CONDITION, &args);
-            p.quad(mask(1, VER_GREATER_EQUAL));
-            // The accumulated mask is preserved and the new slot added.
+            p.quad(marker | mask(1, VER_GREATER_EQUAL));
             let args = condition_args(
-                mask(1, VER_GREATER_EQUAL),
+                marker | mask(1, VER_GREATER_EQUAL),
                 VER_MINORVERSION,
                 VER_GREATER_EQUAL,
             );
             p.call(CONDITION, &args);
-            p.quad(mask(1, VER_GREATER_EQUAL) | mask(0, VER_GREATER_EQUAL));
-            // A zero type mask or a zero condition leaves the mask alone.
+            p.quad(marker | mask(1, VER_GREATER_EQUAL) | mask(0, VER_GREATER_EQUAL));
+            // An empty type mask leaves the accumulator unchanged.
             let args = condition_args(mask(1, VER_GREATER_EQUAL), 0, VER_GREATER_EQUAL);
             p.call(CONDITION, &args);
             p.quad(mask(1, VER_GREATER_EQUAL));
+            // A zero condition still marks a valid type slot.
             let args = condition_args(mask(1, VER_GREATER_EQUAL), VER_MAJORVERSION, 0);
             p.call(CONDITION, &args);
-            p.quad(mask(1, VER_GREATER_EQUAL));
-            // The condition is masked to three bits, so the high bits of 0x0b
-            // cannot reach another slot.
+            p.quad(marker | mask(1, VER_GREATER_EQUAL));
             let args = condition_args(0, VER_MAJORVERSION, 0x0b);
             p.call(CONDITION, &args);
-            p.quad(mask(1, VER_GREATER_EQUAL));
-            // The highest set type bit selects the one slot written.
+            p.quad(marker | mask(1, VER_GREATER_EQUAL));
             let args = condition_args(0, VER_MAJORVERSION | VER_MINORVERSION, VER_GREATER_EQUAL);
             p.call(CONDITION, &args);
-            p.quad(mask(1, VER_GREATER_EQUAL));
-            // The product-type slot is the highest one, and the packer reaches
-            // the upper half of the mask.
+            p.quad(marker | mask(1, VER_GREATER_EQUAL));
             let args = condition_args(0, VER_PRODUCT_TYPE, VER_EQUAL);
             p.call(CONDITION, &args);
-            p.quad(mask(7, VER_EQUAL));
+            p.quad(marker | mask(7, VER_EQUAL));
             let args = condition_args(0xffff_ffff_0000_0000, VER_MINORVERSION, VER_EQUAL);
             p.call(CONDITION, &args);
             p.quad(0xffff_ffff_0000_0001);
+            let args = condition_args(0, 1 << 20, VER_EQUAL);
+            p.call(CONDITION, &args);
+            p.quad(marker | (1u64 << 60));
+            let args = condition_args(0x55, 1 << 21, VER_EQUAL);
+            p.call(CONDITION, &args);
+            p.quad(0x55);
         }
         K::Verify => {
             // Major and minor compare as one ordered sequence, so an exact

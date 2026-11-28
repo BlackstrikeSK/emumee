@@ -1,5 +1,13 @@
 # Native PE session checkpoint
 
+## Persona administrator identity and thread UI language (2026-11-27)
+
+The rebuilt release is qualified under `output/rust-pe-persona-admin-20261128/`, covering 448 of
+2590 contracts with 2142 open. The 22 new rows cover configured Shell32
+administrator identity, thread language and console filter preferences,
+and version-condition mask packing. See `../../docs/native-pe/persona-administrator-contracts.md`
+and `../../docs/native-pe/thread-ui-language-contracts.md`.
+
 ## Locale and code-page queries (2026-11-27)
 
 The rebuilt release is qualified under `output/rust-pe-locale-20261126/`, covering 426 of

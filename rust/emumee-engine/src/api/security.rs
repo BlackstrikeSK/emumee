@@ -106,12 +106,21 @@ struct Token {
 }
 
 impl Token {
-    fn user() -> Self {
+    fn user(administrator: bool) -> Self {
+        let mut privileges: BTreeMap<_, _> = HELD
+            .iter()
+            .map(|(luid, enabled)| (*luid, if *enabled { 3 } else { 0 }))
+            .collect();
+        if administrator {
+            privileges.extend(
+                [5, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 20, 22, 24, 28, 35]
+                    .into_iter()
+                    .map(|luid| (luid, 0)),
+            );
+            privileges.extend([(29, 3), (30, 3)]);
+        }
         Token {
-            privileges: HELD
-                .iter()
-                .map(|(luid, enabled)| (*luid, if *enabled { 3 } else { 0 }))
-                .collect(),
+            privileges,
             impersonation: false,
         }
     }
@@ -152,6 +161,10 @@ pub(crate) struct State {
 }
 
 impl State {
+    pub(super) fn close_token(&mut self, handle: u64) -> bool {
+        self.tokens.remove(&handle).is_some()
+    }
+
     fn handle(&mut self) -> u64 {
         self.counter += 1;
         0x5A10_0000 + self.counter * 0x40
@@ -315,20 +328,26 @@ fn administrators_sid() -> Vec<u8> {
     sid_bytes(AUTHORITY_NT, &[32, 544])
 }
 
-/// The groups the persona's token belongs to. The user is deliberately not an
-/// administrator, so an elevation check sees the truth.
-fn group_sids() -> Vec<Vec<u8>> {
-    vec![
+/// Guest groups associated with the active persona.
+fn group_sids(administrator: bool) -> Vec<Vec<u8>> {
+    let mut groups = vec![
         everyone_sid(),
         sid_bytes(AUTHORITY_NT, &[32, 545]), // BUILTIN\Users
         sid_bytes(AUTHORITY_NT, &[4]),       // INTERACTIVE
         sid_bytes(AUTHORITY_NT, &[11]),      // Authenticated Users
-    ]
+    ];
+    if administrator {
+        groups.push(administrators_sid());
+    }
+    groups
 }
 
-/// Medium mandatory level: S-1-16-8192.
-fn integrity_sid() -> Vec<u8> {
-    sid_bytes(AUTHORITY_LABEL, &[8192])
+fn integrity_sid(administrator: bool) -> Vec<u8> {
+    sid_bytes(AUTHORITY_LABEL, &[if administrator { 12288 } else { 8192 }])
+}
+
+fn administrator(engine: &Unicorn<Trace>) -> bool {
+    engine.get_data().apis.persona.model.config().user_is_admin
 }
 
 /// Read a SID from guest memory using its own sub-authority count.
@@ -539,13 +558,10 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             if args[2] == 0 {
                 return fail(engine, ERROR_INVALID_PARAMETER);
             }
-            let handle = engine.get_data_mut().apis.security.handle();
-            engine
-                .get_data_mut()
-                .apis
-                .security
-                .tokens
-                .insert(handle, Token::user());
+            let token = Token::user(administrator(engine));
+            let security = &mut engine.get_data_mut().apis.security;
+            let handle = security.handle();
+            security.tokens.insert(handle, token);
             write_pointer(engine, args[2], handle)?;
             succeed(engine)
         }
@@ -557,7 +573,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             if args[3] == 0 {
                 return fail(engine, ERROR_INVALID_PARAMETER);
             }
-            let mut token = Token::user();
+            let mut token = Token::user(administrator(engine));
             token.impersonation = true;
             let handle = engine.get_data_mut().apis.security.handle();
             engine
@@ -589,14 +605,14 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 return fail(engine, ERROR_INVALID_PARAMETER);
             }
             let sid = read_sid(engine, args[1])?;
-            let member = group_sids().contains(&sid) || sid == user_sid();
+            let member = group_sids(administrator(engine)).contains(&sid) || sid == user_sid();
             write_dword(engine, args[2], member as u32)?;
             if sid == administrators_sid() {
                 // The check an elevation test makes; the answer is recorded.
                 engine.get_data_mut().apis.security.record(
                     "CheckTokenMembership",
                     "BUILTIN\\Administrators".into(),
-                    false,
+                    member,
                 );
             }
             succeed(engine)
@@ -772,7 +788,7 @@ fn token_information(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
         }
         // TokenGroups: DWORD count, then SID_AND_ATTRIBUTES[], then the SIDs.
         2 => {
-            let groups = group_sids();
+            let groups = group_sids(administrator(engine));
             let entry = (width + 4).next_multiple_of(width) as usize;
             let header = (4usize).next_multiple_of(width as usize) + groups.len() * entry;
             let mut bytes = vec![0u8; header];
@@ -813,11 +829,10 @@ fn token_information(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
         12 => Blob::Flat(1u32.to_le_bytes().to_vec()),
         // TokenElevationType: 1 = TokenElevationTypeDefault (UAC not split).
         18 => Blob::Flat(1u32.to_le_bytes().to_vec()),
-        // TokenElevation: the persona is not elevated.
-        20 => Blob::Flat(0u32.to_le_bytes().to_vec()),
-        // TokenIntegrityLevel: medium.
+        // TokenElevation and TokenIntegrityLevel follow guest persona identity.
+        20 => Blob::Flat(u32::from(administrator(engine)).to_le_bytes().to_vec()),
         25 => {
-            let sid = integrity_sid();
+            let sid = integrity_sid(administrator(engine));
             let header = (width + 4).next_multiple_of(width) as usize;
             let mut bytes = vec![0u8; header];
             bytes.extend(&sid);
@@ -972,7 +987,10 @@ mod tests {
     #[test]
     fn the_persona_user_is_not_an_administrator() {
         // An elevation check must see the truth.
-        assert!(!group_sids().contains(&administrators_sid()));
+        assert!(!group_sids(false).contains(&administrators_sid()));
+        assert!(group_sids(true).contains(&administrators_sid()));
+        assert!(!Token::user(false).privileges.contains_key(&29));
+        assert_eq!(Token::user(true).privileges.get(&29), Some(&3));
         // SeDebugPrivilege is not held, so it cannot be enabled.
         assert!(!HELD.iter().any(|(luid, _)| *luid == 20));
     }

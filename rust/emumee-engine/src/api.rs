@@ -2141,6 +2141,8 @@ pub(super) fn dispatch(engine: &mut Unicorn<Trace>, pc: u64) -> Result<()> {
                 Some("virtual_debugger_check")
             } else if matches!(binding.model, Model::LegacyLiteral(_) | Model::LegacyVoid) {
                 Some("frozen_legacy_placeholder")
+            } else if let Model::Persona(call) = binding.model && result.is_ok() {
+                persona::thread_ui_effect(call, arguments)
             } else {
                 None
             },

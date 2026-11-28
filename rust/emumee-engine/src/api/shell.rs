@@ -68,8 +68,7 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T)> {
         "CommandLineToArgvA" => (CommandLineToArgv { wide: false }, 2, T::Pointer),
         "CommandLineToArgvW" => (CommandLineToArgv { wide: true }, 2, T::Pointer),
         "ExtractIcon" | "ExtractIconA" | "ExtractIconW" => (ExtractIcon, 3, T::Pointer),
-        // IsUserAnAdmin is an ordinal-only export (680) as well as a name.
-        "IsUserAnAdmin" | "#680" => (IsUserAnAdmin, 0, T::U32),
+        "IsUserAnAdmin" => (IsUserAnAdmin, 0, T::U32),
         "SHChangeNotify" => (ChangeNotify, 4, T::Void),
         "SHCreateDirectoryExA" => (CreateDirectoryEx { wide: false }, 3, T::U32),
         "SHCreateDirectoryExW" => (CreateDirectoryEx { wide: true }, 3, T::U32),
@@ -166,10 +165,9 @@ fn folder(csidl: u32) -> Option<KnownFolder> {
 
 pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> Result<u64> {
     match call {
-        Call::IsUserAnAdmin => {
-            // The default persona is an ordinary interactive user, not elevated.
-            Ok(0)
-        }
+        Call::IsUserAnAdmin => Ok(u64::from(
+            engine.get_data().apis.persona.model.config().user_is_admin,
+        )),
         Call::ExtractIcon => {
             // No icon model exists; reporting "no icon" is the honest answer and
             // keeps the request visible.

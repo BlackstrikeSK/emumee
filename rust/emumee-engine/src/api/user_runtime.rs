@@ -87,12 +87,9 @@ pub(crate) fn take_fls(
     calls
 }
 pub(crate) fn retire_thread(engine: &mut Unicorn<Trace>, thread: u64) {
-    engine
-        .get_data_mut()
-        .apis
-        .user_runtime
-        .slots
-        .retire_thread(thread);
+    let state = &mut engine.get_data_mut().apis;
+    state.user_runtime.slots.retire_thread(thread);
+    state.persona.retire_thread(thread);
 }
 pub(super) fn definition(
     architecture: Architecture,
@@ -901,25 +898,14 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             } else {
                 (args[0], args[1] as u32, args[2])
             };
-            let condition = condition & 0x07;
-            // A zero type mask or condition leaves the accumulated mask alone,
-            // which is what the documented packer does.
-            if type_mask == 0 || condition == 0 {
+            let Some(bit) = type_mask.checked_ilog2() else {
+                return Ok(mask);
+            };
+            let shift = bit * 3;
+            if shift > 60 {
                 return Ok(mask);
             }
-            // Exactly one slot is written per call, highest type bit first.
-            let slot = match type_mask {
-                _ if type_mask & 0x80 != 0 => 7,
-                _ if type_mask & 0x40 != 0 => 6,
-                _ if type_mask & 0x20 != 0 => 5,
-                _ if type_mask & 0x10 != 0 => 4,
-                _ if type_mask & 0x08 != 0 => 3,
-                _ if type_mask & 0x04 != 0 => 2,
-                _ if type_mask & 0x02 != 0 => 1,
-                _ if type_mask & 0x01 != 0 => 0,
-                _ => return Ok(mask),
-            };
-            mask | (condition << (slot * 3))
+            mask | (1u64 << 63) | ((condition & 7) << shift)
         }
         Call::VerifyVersion { nt } => {
             let x86 = engine.get_data().architecture == Architecture::X86;

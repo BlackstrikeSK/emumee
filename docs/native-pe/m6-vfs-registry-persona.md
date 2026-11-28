@@ -60,11 +60,11 @@ one version out of the structure and get a different answer from
 `VerifyVersionInfo`. The service-pack fields are written explicitly rather than
 left as incidental zeroes.
 
-`VerSetConditionMask` implements the documented bit packer exactly: the
-condition is masked to three bits, a zero type mask or condition returns the
-accumulated mask unchanged, and the highest set type bit selects the one
-three-bit slot written. It replaces a frozen stub that returned zero for every
-call, which would have made every later predicate meaningless.
+`VerSetConditionMask` follows the effective frozen CPU hook. It masks the
+condition to three bits, selects the highest type bit, and sets the high-bit
+marker for each valid slot. An empty type mask or a slot beyond bit 60
+leaves the accumulator unchanged. The x86 controls check both return
+registers.
 
 `VerifyVersionInfo`, `VerifyVersionInfoA/W` and `RtlVerifyVersionInfo` are a
 real comparison. Product type, suite mask, platform identifier and build number

@@ -71,7 +71,7 @@ def required_process_cases():
              'missing', 'bad-output', 'CreateProcessW', 'CreateProcessInternalA',
              'CreateProcessInternalW', 'WinExec', 'extension', 'remote-thread-context-protect',
              'state-isolation', 'inherit-handles', 'no-inherit-handles', 'quota',
-             'wrong-arch', 'deadlines', 'deadlock')
+             'wrong-arch', 'deadlines', 'deadlock', 'shared-registry')
     return {f'{architecture}-m4-process-{name}' for architecture in ('X86', 'X64') for name in names}
 
 

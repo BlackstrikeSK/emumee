@@ -20,7 +20,10 @@ class M4QualificationTests(unittest.TestCase):
         names = m4.required_cases()
         self.assertEqual(111, len(names))
         self.assertEqual(21, len(m4.required_eh4_cases()))
-        self.assertEqual(40, len(m4.required_process_cases()))
+        processes = m4.required_process_cases()
+        self.assertEqual(42, len(processes))
+        self.assertIn('X86-m4-process-shared-registry', processes)
+        self.assertIn('X64-m4-process-shared-registry', processes)
         self.assertIn('X86-m4-actual-Deadlock', names)
         self.assertIn('X64-m4-notification-attach-detach-waits', names)
         self.assertIn('X86-m4-x86-seh-chain-2', names)
@@ -95,7 +98,7 @@ class M4QualificationTests(unittest.TestCase):
                 m4.cases(root)
             for fixture in fixtures.iterdir():
                 (fixture / 'source-execution.json').write_text(json.dumps(self.execution()))
-            self.assertEqual(172, len(m4.cases(root)))
+            self.assertEqual(174, len(m4.cases(root)))
             (fixtures / 'X86-m4-dispatcher/source-execution.json').unlink()
             with self.assertRaisesRegex(AssertionError, 'source-tested'):
                 m4.cases(root)

@@ -273,6 +273,8 @@ fn shared(source: &mut Trace, destination: &mut Trace) {
         .max(source.maximum_continuation_depth);
     destination.apis.calls = source.apis.calls;
     destination.apis.events = std::mem::take(&mut source.apis.events);
+    // Registry data belongs to the run; the registry itself checks the owner of each handle.
+    std::mem::swap(&mut destination.apis.registry, &mut source.apis.registry);
     destination.apis.captures = std::mem::take(&mut source.apis.captures);
 }
 fn exchange(engine: &mut Unicorn<Trace>, mut destination: Snapshot) -> Result<Snapshot> {
@@ -612,11 +614,9 @@ fn finish(
     let real_exit =
         id != ROOT || !outcome.returned || engine.get_data().process_exit_code.is_some();
     if real_exit {
-        engine
-            .get_data_mut()
-            .processes
-            .handles
-            .retain(|(owner, _), _| *owner != id);
+        let trace = engine.get_data_mut();
+        trace.processes.handles.retain(|(owner, _), _| *owner != id);
+        trace.apis.registry.cleanup_process(id);
     }
     let record = engine
         .get_data_mut()

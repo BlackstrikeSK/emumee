@@ -2139,6 +2139,8 @@ pub(super) fn dispatch(engine: &mut Unicorn<Trace>, pc: u64) -> Result<()> {
                 && result.is_ok()
             {
                 Some("virtual_debugger_check")
+            } else if let Model::Registry(call) = binding.model && decoded.is_ok() {
+                registry::event(call)
             } else if matches!(binding.model, Model::LegacyLiteral(_) | Model::LegacyVoid) {
                 Some("frozen_legacy_placeholder")
             } else if let Model::Persona(call) = binding.model && result.is_ok() {

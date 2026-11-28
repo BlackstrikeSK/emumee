@@ -31,6 +31,7 @@ CHECKERS = {
     'emumee.native-semantic.persona-administrator.v1': 'native_pe_semantic_persona_administrator',
     'emumee.native-semantic.thread-ui-language.v1': 'native_pe_semantic_thread_ui_language',
     'emumee.native-semantic.version-condition.v1': 'native_pe_semantic_version_condition',
+    'emumee.native-semantic.registry-keys.v1': 'native_pe_semantic_registry_keys',
 }
 
 

@@ -829,3 +829,125 @@ fn m4_process_termination_faults_refusals_and_shared_instruction_horizons_are_bo
         }
     }
 }
+
+#[test]
+fn m6_registry_shares_data_across_processes_and_keeps_handles_owned() {
+    use emumee_core::registry::{HKCU, REG_DWORD, USER_HANDLE_FIRST};
+
+    for arch in [Architecture::X86, Architecture::X64] {
+        let mut root = Code::new(arch, 0x1000);
+        let mut child = Code::new(arch, 0x1000);
+        let base = root.base();
+        let handle = base + 0x3b00;
+        let data = base + 0x3b10;
+        let size = base + 0x3b20;
+        let input = base + 0x3b30;
+        let key = base + 0x3b40;
+        let path = base + 0x3c00;
+        let startup = base + 0x3d00;
+        let info = base + 0x3e00;
+        let thread = info + arch.width() as u64;
+
+        root.prologue();
+        root.call(5, &[V(HKCU), V(key), V(handle)]);
+        root.expect(0);
+        root.load(handle);
+        root.expect(USER_HANDLE_FIRST as u32);
+        if arch == Architecture::X64 {
+            root.bytes.extend([0x48, 0x83, 0xec, 0x20]);
+        }
+        root.call(
+            0,
+            &[
+                V(path), V(0), V(0), V(0), V(0), V(4), V(0), V(0), V(startup), V(info),
+            ],
+        );
+        root.expect(1);
+        if arch == Architecture::X64 {
+            root.bytes.extend([0x48, 0x83, 0xc4, 0x20]);
+        }
+        root.call(6, &[M(handle), V(0), V(0), V(REG_DWORD.into()), V(input), V(4)]);
+        root.expect(0);
+        root.call(2, &[M(thread)]);
+        root.expect(1);
+        root.call(1, &[M(info), V(u32::MAX.into())]);
+        root.expect(0);
+        root.call(3, &[M(info), V(data)]);
+        root.expect(1);
+        root.load(data);
+        root.expect(73);
+        root.call(7, &[M(handle), V(0), V(0), V(0), V(data), V(size)]);
+        root.expect(0);
+        root.load(data);
+        root.expect(0x5678);
+        root.call(8, &[M(handle)]);
+        root.expect(0);
+        root.epilogue(1, 0);
+
+        child.prologue();
+        child.call(8, &[V(USER_HANDLE_FIRST)]);
+        child.expect(6);
+        child.call(9, &[V(HKCU), V(key), V(handle)]);
+        child.expect(0);
+        child.call(7, &[M(handle), V(0), V(0), V(0), V(data), V(size)]);
+        child.expect(0);
+        child.load(data);
+        child.expect(0x1234);
+        child.call(6, &[M(handle), V(0), V(0), V(REG_DWORD.into()), V(input), V(4)]);
+        child.expect(0);
+        // The process owns this HKEY until exit.
+        child.epilogue(73, 0);
+
+        let names = [
+            "CreateProcessA",
+            "WaitForSingleObject",
+            "ResumeThread",
+            "GetExitCodeProcess",
+            "GetLastError", // Gap ends the kernel32 thunks.
+            "RegCreateKeyA",
+            "RegSetValueExA",
+            "RegQueryValueExA",
+            "RegCloseKey",
+            "RegOpenKeyA",
+        ];
+        let make_image = |program: Code, value: u32| {
+            let mut image = fixtures::m4_custom_probe(arch, &names, &program.finish(), &[], &[]);
+            let width = arch.width();
+            // Split the shared fixture's import tables into kernel32 and advapi32.
+            for table in [0x1280, 0x1380] {
+                for gap in [4, 10] {
+                    image[table + gap * width..table + (gap + 1) * width].fill(0);
+                }
+            }
+            let first = 5 * width as u32;
+            for (field, value) in [0x2180 + first, 0, 0, 0x2280, 0x2080 + first]
+                .into_iter()
+                .enumerate()
+            {
+                let offset = 0x1214 + field * 4;
+                image[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+            }
+            image[0x1228..0x123c].fill(0);
+            put(&mut image, 0x2280, b"advapi32.dll\0");
+            let dd = 0x98 + if arch == Architecture::X64 { 112 } else { 96 };
+            image[dd + 12..dd + 16].copy_from_slice(&60u32.to_le_bytes());
+            put(&mut image, 0x3b20, &4u32.to_le_bytes());
+            put(&mut image, 0x3b30, &value.to_le_bytes());
+            put(&mut image, 0x3b40, b"Software\\EmumeeSharedRegistry\0");
+            put(&mut image, 0x3c00, b"C:\\emumee\\child.exe\0");
+            let size = if arch == Architecture::X64 { 104u32 } else { 68 };
+            put(&mut image, 0x3d00, &size.to_le_bytes());
+            image
+        };
+
+        let result = run(
+            arch,
+            "shared-registry",
+            make_image(root, 0x1234),
+            make_image(child, 0x5678),
+            30_000,
+        );
+        assert_eq!(result.error, None, "{arch:?}: {result:#?}");
+        assert_eq!(result.guest_entry_return, Some(1), "{arch:?}: {result:#?}");
+    }
+}

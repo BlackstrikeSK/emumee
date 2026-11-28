@@ -1,5 +1,14 @@
 # Native PE session checkpoint
 
+## Shared guest registry and key lifetimes (2026-11-27)
+
+The rebuilt release is qualified under `output/rust-pe-registry-sharing-20261127/`, covering 492 of
+2590 contracts with 2098 open. The 44 new rows cover registry key
+creation, opening, deletion and closure in ADVAPI32 and the registry
+API set. The contained process replay exercises writes in both
+directions and invalid foreign handles. See
+`../../docs/native-pe/registry-key-contracts.md`.
+
 ## Persona administrator identity and thread UI language (2026-11-27)
 
 The rebuilt release is qualified under `output/rust-pe-persona-admin-20261128/`, covering 448 of

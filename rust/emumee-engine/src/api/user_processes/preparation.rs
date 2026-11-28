@@ -434,11 +434,7 @@ pub(super) fn create(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) -> R
     let apis = ApiState::seeded(
         engine.get_data().architecture,
         model,
-        {
-            let mut registry = engine.get_data().apis.registry.clone();
-            registry.cleanup_process(ROOT);
-            registry
-        },
+        Default::default(),
         engine.get_data().apis.files.snapshot_without_handles(),
     );
     let mut trace = Trace::new(engine.get_data().architecture);

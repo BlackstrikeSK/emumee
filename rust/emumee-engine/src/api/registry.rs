@@ -1,7 +1,6 @@
 //! Guest registry adapters. LSTATUS is returned directly; LastError is preserved.
 use super::*;
 use emumee_core::registry::{self, RegistryError, RegistryValue};
-const OWNER: u64 = 1024;
 #[derive(Clone, Copy)]
 pub(super) enum Call {
     Open { wide: bool, extended: bool },
@@ -17,6 +16,15 @@ pub(super) enum Call {
     Info { wide: bool },
     Close,
     ServiceControlHandler { extended: bool },
+}
+pub(super) fn event(call: Call) -> Option<&'static str> {
+    Some(match call {
+        Call::Open { .. } => "virtual_registry_key_open",
+        Call::Create { .. } => "virtual_registry_key_create",
+        Call::Delete { .. } => "virtual_registry_key_delete",
+        Call::Close => "virtual_registry_key_close",
+        _ => return None,
+    })
 }
 pub(super) fn definition(name: &str) -> Option<(Call, usize)> {
     let wide = name.ends_with('W');
@@ -167,6 +175,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
         !engine.get_data().apis.kernel_mode,
         "User registry calls are outside the kernel target profile"
     );
+    let owner = user_processes::pid(engine);
     match call {
         Call::Open { wide, extended } | Call::Create { wide, extended } => {
             let create = matches!(call, Call::Create { .. });
@@ -193,12 +202,12 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             let subkey = name(engine, args[1], wide)?;
             let mut next = engine.get_data().apis.registry.clone();
             let (handle, created) = if create {
-                match next.create(OWNER, args[0], &subkey, desired) {
+                match next.create(owner, args[0], &subkey, desired) {
                     Ok(opened) => (opened.handle, opened.disposition),
                     Err(error) => return status(error),
                 }
             } else {
-                match next.open(OWNER, args[0], &subkey, desired) {
+                match next.open(owner, args[0], &subkey, desired) {
                     Ok(handle) => (handle, 0),
                     Err(error) => return status(error),
                 }
@@ -214,7 +223,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             Ok(0)
         }
         Call::Set { wide } => {
-            let key_path = match engine.get_data().apis.registry.path(OWNER, args[0]) {
+            let key_path = match engine.get_data().apis.registry.path(owner, args[0]) {
                 Ok(path) => path.to_owned(),
                 Err(error) => return status(error),
             };
@@ -232,12 +241,12 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 return Ok(87);
             }
             let mut probe = engine.get_data().apis.registry.clone();
-            if let Err(error) = probe.set_value(OWNER, args[0], &name, args[3] as u32, &[], wide) {
+            if let Err(error) = probe.set_value(owner, args[0], &name, args[3] as u32, &[], wide) {
                 return status(error);
             }
             let bytes = read(engine, args[4], size)?;
             match engine.get_data_mut().apis.registry.set_value(
-                OWNER,
+                owner,
                 args[0],
                 &name,
                 args[3] as u32,
@@ -282,7 +291,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .get_data()
                 .apis
                 .registry
-                .query_value(OWNER, args[0], &name, wide)
+                .query_value(owner, args[0], &name, wide)
             {
                 Ok(value) => query_outputs(engine, value, args[3], args[4], args[5]),
                 Err(error) => status(error),
@@ -300,10 +309,10 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .apis
                 .persona
                 .model
-                .environment(OWNER)?
+                .environment(user_processes::ROOT)?
                 .map();
             match engine.get_data().apis.registry.get_value(
-                OWNER,
+                owner,
                 args[0],
                 &subkey,
                 &name,
@@ -324,7 +333,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .get_data_mut()
                 .apis
                 .registry
-                .delete_key(OWNER, args[0], &subkey)
+                .delete_key(owner, args[0], &subkey)
             {
                 Ok(()) => Ok(0),
                 Err(error) => status(error),
@@ -338,7 +347,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .get_data_mut()
                 .apis
                 .registry
-                .delete_value(OWNER, args[0], &name)
+                .delete_value(owner, args[0], &name)
             {
                 Ok(()) => Ok(0),
                 Err(error) => status(error),
@@ -354,7 +363,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .get_data()
                 .apis
                 .registry
-                .enum_key(OWNER, args[0], args[1] as u32)
+                .enum_key(owner, args[0], args[1] as u32)
             {
                 Ok(entry) => entry,
                 Err(error) => return status(error),
@@ -391,7 +400,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 return Ok(87);
             }
             let entry = match engine.get_data().apis.registry.enum_value(
-                OWNER,
+                owner,
                 args[0],
                 args[1] as u32,
                 wide,
@@ -441,7 +450,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                     .get_data()
                     .apis
                     .registry
-                    .enum_key(OWNER, args[0], args[1] as u32)
+                    .enum_key(owner, args[0], args[1] as u32)
                 {
                     Ok(entry) => entry,
                     Err(error) => return status(error),
@@ -474,7 +483,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                     .get_data()
                     .apis
                     .registry
-                    .query_info(OWNER, args[0], wide)?
+                    .query_info(owner, args[0], wide)?
                     .filetime;
                 writes.push((args[7], time.to_le_bytes().to_vec()));
             }
@@ -492,7 +501,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .get_data()
                 .apis
                 .registry
-                .query_info(OWNER, args[0], wide)
+                .query_info(owner, args[0], wide)
             {
                 Ok(info) => info,
                 Err(error) => return status(error),
@@ -533,7 +542,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             }
             Ok(if outputs(engine, &writes)? { 0 } else { 998 })
         }
-        Call::Close => match engine.get_data_mut().apis.registry.close(OWNER, args[0]) {
+        Call::Close => match engine.get_data_mut().apis.registry.close(owner, args[0]) {
             Ok(()) => Ok(0),
             Err(error) => status(error),
         },

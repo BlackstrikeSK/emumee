@@ -195,6 +195,8 @@ fn initialize(
             && image.sample.kind == emumee_core::pe::Kind::Exe,
         "Child image requires a same-architecture unmanaged EXE"
     );
+    engine.get_data_mut().process.version_compatibility =
+        emumee_core::version_compat::VersionCompatibility::from_image(&image, bytes);
     allowance(engine)?;
     engine
         .get_data_mut()

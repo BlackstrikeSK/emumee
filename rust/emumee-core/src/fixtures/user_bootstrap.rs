@@ -237,10 +237,7 @@ pub fn user_bootstrap_probe(
         );
         equal_saved(&mut code, wide, snapshot);
         call(&mut code, wide, base, 13, &[]);
-        code.extend([0xc1, 0xe8, 16]);
-        store(&mut code, wide, saved);
-        field(&mut code, wide, peb, if wide { 0x120 } else { 0xac }, false);
-        equal_saved(&mut code, wide, saved);
+        expect(&mut code, (9200 << 16) | (2 << 8) | 6);
         field(&mut code, wide, peb, if wide { 0x118 } else { 0xa4 }, false);
         expect(&mut code, 10);
         call(&mut code, wide, base, 17, &[Value(output)]);

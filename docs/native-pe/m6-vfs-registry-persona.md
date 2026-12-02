@@ -51,14 +51,11 @@ frozen reference ignores it.
 
 ### Version predicates
 
-`GetVersionExA/W` and `RtlGetVersion` already existed. The generic `GetVersionEx`
-spelling joins them; because only the caller's own `dwOSVersionInfoSize` field
-distinguishes the narrow from the wide structure, that field decides the layout
-instead of the export name. All four now publish one shared modeled identity
-(`modeled_version`), which also backs the new predicates, so a guest cannot read
-one version out of the structure and get a different answer from
-`VerifyVersionInfo`. The service-pack fields are written explicitly rather than
-left as incidental zeroes.
+The Win32 version view follows each primary image's embedded compatibility
+manifest, and the native Rtl version view uses the configured persona build.
+The contained tests distinguish the two views on x86 and x64 and exercise
+the Win32 observations before and after switching to a differently
+manifested child. See `version-identity-contracts.md`.
 
 `VerSetConditionMask` follows the effective frozen CPU hook. It masks the
 condition to three bits, selects the highest type bit, and sets the high-bit
@@ -66,25 +63,14 @@ marker for each valid slot. An empty type mask or a slot beyond bit 60
 leaves the accumulator unchanged. The x86 controls check both return
 registers.
 
-`VerifyVersionInfo`, `VerifyVersionInfoA/W` and `RtlVerifyVersionInfo` are a
-real comparison. Product type, suite mask, platform identifier and build number
-compare independently, while major version, minor version and the service-pack
-pair compare as one ordered sequence in which the first field that differs
-decides the result — the documented hierarchical rule. `VER_AND` and `VER_OR`
-are accepted only for the suite mask and are an invalid argument anywhere else,
-and a condition of zero for a selected field is likewise invalid.
-`OSVERSIONINFOEX` is required, because the shorter structure has no suite,
-product or service-pack fields to read. Win32 failures are
-`ERROR_OLD_WIN_VERSION` and `ERROR_BAD_ARGUMENTS`; the Rtl form answers
-`STATUS_REVISION_MISMATCH` and `STATUS_INVALID_PARAMETER`. The frozen reference
-returns TRUE for every request.
-
-A `ULONGLONG` argument occupies two x86 stack slots and one x64 register, so
-these three entry points take an architecture-dependent argument count and
-reassemble the condition mask from both halves on x86. The frozen declarations
-use one slot and a CDECL convention for `VerifyVersionInfo`; a compiler-produced
-`WINAPI` caller would corrupt its own stack against that declaration, so this
-profile uses the real stdcall contract and the real slot count.
+`VerifyVersionInfoA/W` and `RtlVerifyVersionInfo` validate every selected
+condition and apply each condition to its field. The first differing
+major, minor or service-pack field settles the hierarchical comparison.
+Build, suite, platform and product type compare independently.
+The Win32 forms return `ERROR_INVALID_PARAMETER`, `ERROR_NOACCESS`
+or `ERROR_OLD_WIN_VERSION` for the corresponding failure. The native
+form reports the matching NTSTATUS. These stdcall bindings consume
+both stack words of the condition mask on x86 and one register on x64.
 
 `RtlGetNtVersionNumbers` writes the major and minor version and the build with
 its documented high nibble set, skipping any null output.
@@ -320,7 +306,7 @@ controls per case.
 | Family | Cases | What the guest decides |
 | --- | --- | --- |
 | `registry` | 5 | Value deletion including the default value, the legacy by-value enumeration capacity and its ERROR_MORE_DATA, generic key information counts and maxima, the class length query, service control handle issue and its one rejected argument, and the KEY_SET_VALUE boundary that must refuse and leave the value |
-| `version` | 4 | One identity through every structure spelling and both widths, the basic and extended structures, the condition-mask bit packer, the hierarchical comparison and field independence, the old-version answer, and every undefined condition and short structure |
+| `version` | 4 | Native and manifest-selected Win32 identity through the structure spellings, the basic and extended structures, the condition-mask bit packer, the hierarchical comparison and field independence, the old-version answer, and every undefined condition and short structure |
 | `locale` | 4 | Every system and user default, the API-set spelling, which locales are installed, the unmodeled flag classes, the console session, a process with no package identity, and the SMBIOS table walked byte for byte |
 | `file` | 5 | Size and its high half, pointer movement, moving the end of the file both ways, per-path times a guest sets and reads back through later metadata, by-handle information including a stable per-path index, the legacy file API, and the read-only and append-only access boundaries |
 | `path` | 7 | The short path and its length query, both admitted extended-search information levels, temporary-name composition in both unique modes, binary classification from a file's own headers, and two contracts that must stop |

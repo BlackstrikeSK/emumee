@@ -91,6 +91,7 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T)> {
 
 pub(crate) struct Local {
     pub(crate) id: u64,
+    pub(crate) version_compatibility: emumee_core::version_compat::VersionCompatibility,
     idle: bool,
     quantum_end: u64,
     yielded: bool,
@@ -100,6 +101,7 @@ impl Default for Local {
     fn default() -> Self {
         Self {
             id: ROOT,
+            version_compatibility: Default::default(),
             idle: false,
             quantum_end: u64::MAX,
             yielded: false,

@@ -218,7 +218,9 @@ pub fn user_runtime_probe(arch: Architecture, kind: UserRuntimeFixture) -> Vec<u
             write_dword(&mut c, wide, out, 284);
             call(&mut c, wide, base, 2, &[V(out)]);
             expect(&mut c, 1);
-            expect_dword(&mut c, wide, out + 4, 10);
+            expect_dword(&mut c, wide, out + 4, 6);
+            expect_dword(&mut c, wide, out + 8, 2);
+            expect_dword(&mut c, wide, out + 12, 9200);
             write_dword(&mut c, wide, out, 64);
             call(&mut c, wide, base, 3, &[V(out)]);
             expect(&mut c, 1);

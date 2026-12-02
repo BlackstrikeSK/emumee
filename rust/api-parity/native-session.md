@@ -1,5 +1,13 @@
 # Native PE session checkpoint
 
+## Manifest-selected and native version identity (2026-11-27)
+
+The rebuilt release is qualified under `output/rust-pe-version-identity-20261127/`, covering 508 of
+2590 contracts with 2082 open. The 16 new rows cover manifest-selected
+Win32 version queries and predicates and native persona version
+queries and predicates. Cross-process controls verify each image's
+manifest selection. See `../../docs/native-pe/version-identity-contracts.md`.
+
 ## Shared guest registry and key lifetimes (2026-11-27)
 
 The rebuilt release is qualified under `output/rust-pe-registry-sharing-20261127/`, covering 492 of

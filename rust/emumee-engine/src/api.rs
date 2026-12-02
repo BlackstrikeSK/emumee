@@ -70,6 +70,7 @@ pub(crate) mod user_lifecycle;
 pub(crate) mod user_loader;
 pub(crate) mod user_providers;
 pub(crate) mod user_runtime;
+mod user_version;
 pub(crate) mod user_processes;
 mod user_sync;
 mod user_interlocked;

@@ -32,6 +32,7 @@ CHECKERS = {
     'emumee.native-semantic.thread-ui-language.v1': 'native_pe_semantic_thread_ui_language',
     'emumee.native-semantic.version-condition.v1': 'native_pe_semantic_version_condition',
     'emumee.native-semantic.registry-keys.v1': 'native_pe_semantic_registry_keys',
+    'emumee.native-semantic.version-identity.v1': 'native_pe_semantic_version_identity',
 }
 
 

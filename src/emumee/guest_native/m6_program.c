@@ -32,7 +32,9 @@ static int version_identity(void)
     if (!GetVersionExA((LPOSVERSIONINFOA)&info)) {
         return 10;
     }
-    if (info.dwMajorVersion != 10 || info.dwPlatformId != VER_PLATFORM_WIN32_NT) {
+    /* An executable without a supportedOS declaration observes Windows 6.2. */
+    if (info.dwMajorVersion != 6 || info.dwMinorVersion != 2 ||
+        info.dwBuildNumber != 9200 || info.dwPlatformId != VER_PLATFORM_WIN32_NT) {
         return 11;
     }
     if (info.dwBuildNumber == 0 || info.wProductType == 0) {
@@ -47,8 +49,8 @@ static int version_identity(void)
     }
     memset(&info, 0, sizeof(info));
     info.dwOSVersionInfoSize = sizeof(info);
-    info.dwMajorVersion = 10;
-    info.dwMinorVersion = 0;
+    info.dwMajorVersion = 6;
+    info.dwMinorVersion = 2;
     if (!VerifyVersionInfoA(&info, VER_MAJORVERSION | VER_MINORVERSION, mask)) {
         return 14;
     }

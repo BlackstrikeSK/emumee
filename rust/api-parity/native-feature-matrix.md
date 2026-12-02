@@ -152,12 +152,12 @@ Evidence-backed partial closure is allowed; zero open contracts and every
 required gate remain necessary for completion. The earlier permanently-all-open
 receipt was an accounting snapshot, not satisfaction of M11's exit test.
 
-Twenty-three semantic qualifiers publish through the atomic family publisher.
-The current audit closes 492 of 2590 contracts, leaving 2098 open. The closed
-set includes 214 frozen placeholders, 140 verified models, 122 accepted
+Twenty-four semantic qualifiers publish through the atomic family publisher.
+The current audit closes 508 of 2590 contracts, leaving 2082 open. The closed
+set includes 214 frozen placeholders, 154 verified models, 124 accepted
 intentional changes and 16 spellings with affirmative inapplicability
 evidence. The source validation, release matrix and closure audit are under
-`output/rust-pe-registry-sharing-20261127/`. See `native-session.md` for the family receipts and
+`output/rust-pe-version-identity-20261127/`. See `native-session.md` for the family receipts and
 `../../docs/native-pe/m11-closure-audit.md` for the gate and proof semantics.
 
 The heap-check family carries a real behavioral fix rather than only accounting:

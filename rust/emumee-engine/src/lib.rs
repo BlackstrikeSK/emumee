@@ -1072,6 +1072,10 @@ fn run_generated_with_fixture_configuration(
     } else {
         new_engine(arch)?
     };
+    if pe.sample.kind != emumee_core::pe::Kind::Driver {
+        engine.get_data_mut().process.version_compatibility =
+            emumee_core::version_compat::VersionCompatibility::from_image(&pe, bytes);
+    }
     // Set before any guest start. The readback is published with the run so
     // long bounded replays can distinguish this native resource profile.
     if submitted_user {

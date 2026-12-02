@@ -8,7 +8,7 @@ use crate::pe::Architecture;
 
 #[derive(Clone, Copy, Debug)]
 pub enum M6VersionFixture {
-    /// Every structure spelling publishes the same identity.
+    /// Win32 compatibility and native persona identities are observable.
     Identity,
     /// `VerSetConditionMask` packs exactly one three-bit slot per call.
     Condition,
@@ -22,7 +22,10 @@ const MAJOR: u32 = 10;
 const MINOR: u32 = 0;
 const BUILD: u32 = 22_631;
 const PLATFORM: u32 = 2;
-const SUITE: u32 = 0x100;
+const SUITE: u32 = 0;
+const WIN32_MAJOR: u32 = 6;
+const WIN32_MINOR: u32 = 2;
+const WIN32_BUILD: u32 = 9200;
 const PRODUCT: u32 = 1;
 /// VER_ type masks and VER_ condition codes.
 const VER_MINORVERSION: u64 = 0x01;
@@ -155,7 +158,7 @@ pub fn m6_version_probe(
     }
     match kind {
         K::Identity => {
-            // Every spelling writes the same identity into the same layout.
+            // The unmanifested executable uses 6.2 for the A/W Win32 calls.
             for (index, structure, basic) in [
                 (VERSION_EX, size, pack),
                 (VERSION_EX_GENERIC, size, pack),
@@ -168,15 +171,21 @@ pub fn m6_version_probe(
                 p.call(index, &[V(info)]);
                 p.eax(if index == RTL_VERSION { 0 } else { 1 });
                 p.dword(info, structure as u32);
-                p.dword(info + 4, MAJOR);
-                p.dword(info + 8, MINOR);
-                p.dword(info + 12, BUILD);
+                let (major, minor, build) = if index == VERSION_EX {
+                    (WIN32_MAJOR, WIN32_MINOR, WIN32_BUILD)
+                } else {
+                    (MAJOR, MINOR, BUILD)
+                };
+                p.dword(info + 4, major);
+                p.dword(info + 8, minor);
+                p.dword(info + 12, build);
                 p.dword(info + 16, PLATFORM);
                 // The service-pack text is written as zeroes rather than left
                 // as whatever the caller's buffer held.
                 p.dword(info + 20, 0);
                 p.dword(info + basic, 0);
-                p.dword(info + basic + 4, SUITE | (PRODUCT << 16));
+                let suite = if index == VERSION_EX_GENERIC { 0x100 } else { SUITE };
+                p.dword(info + basic + 4, suite | (PRODUCT << 16));
             }
             // The basic structure, with no suite or product fields, is also
             // accepted; the generic spelling decides its width from the size.
@@ -185,7 +194,7 @@ pub fn m6_version_probe(
             p.set_dword(info + u64::from(basic_size), 0x5a5a5a5a);
             p.call(VERSION_EX, &[V(info)]);
             p.eax(1);
-            p.dword(info + 12, BUILD);
+            p.dword(info + 12, WIN32_BUILD);
             // Nothing past the basic structure was written.
             p.dword(info + u64::from(basic_size), 0x5a5a5a5a);
             p.set_dword(info, 148);
@@ -265,9 +274,9 @@ pub fn m6_version_probe(
                     info,
                     size,
                     pack,
-                    major: MAJOR,
-                    minor: MINOR,
-                    build: BUILD,
+                    major: WIN32_MAJOR,
+                    minor: WIN32_MINOR,
+                    build: WIN32_BUILD,
                     suite: SUITE,
                     product: PRODUCT,
                 },
@@ -275,7 +284,7 @@ pub fn m6_version_probe(
             let args = verify_args(
                 info,
                 VER_MAJORVERSION | VER_MINORVERSION,
-                mask(1, VER_GREATER_EQUAL),
+                mask(1, VER_GREATER_EQUAL) | mask(0, VER_GREATER_EQUAL),
             );
             p.call(VERIFY, &args);
             p.eax(1);
@@ -287,9 +296,9 @@ pub fn m6_version_probe(
                     info,
                     size,
                     pack,
-                    major: MAJOR + 1,
-                    minor: MINOR,
-                    build: BUILD,
+                    major: WIN32_MAJOR + 1,
+                    minor: WIN32_MINOR,
+                    build: WIN32_BUILD,
                     suite: SUITE,
                     product: PRODUCT,
                 },
@@ -297,7 +306,7 @@ pub fn m6_version_probe(
             let args = verify_args(
                 info,
                 VER_MAJORVERSION | VER_MINORVERSION,
-                mask(1, VER_GREATER_EQUAL),
+                mask(1, VER_GREATER_EQUAL) | mask(0, VER_GREATER_EQUAL),
             );
             p.call(VERIFY, &args);
             p.eax(0);
@@ -312,9 +321,9 @@ pub fn m6_version_probe(
                     info,
                     size,
                     pack,
-                    major: MAJOR - 1,
+                    major: WIN32_MAJOR - 1,
                     minor: 9,
-                    build: BUILD,
+                    build: WIN32_BUILD,
                     suite: SUITE,
                     product: PRODUCT,
                 },
@@ -322,16 +331,15 @@ pub fn m6_version_probe(
             let args = verify_args(
                 info,
                 VER_MAJORVERSION | VER_MINORVERSION,
-                mask(1, VER_GREATER_EQUAL),
+                mask(1, VER_GREATER_EQUAL) | mask(0, VER_GREATER_EQUAL),
             );
             p.call(VERIFY, &args);
             p.eax(1);
-            // An exact-match request over the same sequence fails on the minor
-            // version alone.
+            // The same tuple fails an exact match on its major component.
             let args = verify_args(
                 info,
                 VER_MAJORVERSION | VER_MINORVERSION,
-                mask(1, VER_EQUAL),
+                mask(1, VER_EQUAL) | mask(0, VER_EQUAL),
             );
             p.call(VERIFY, &args);
             p.eax(0);
@@ -344,9 +352,9 @@ pub fn m6_version_probe(
                     info,
                     size,
                     pack,
-                    major: MAJOR,
-                    minor: MINOR,
-                    build: BUILD - 1,
+                    major: WIN32_MAJOR,
+                    minor: WIN32_MINOR,
+                    build: WIN32_BUILD - 1,
                     suite: SUITE,
                     product: PRODUCT,
                 },
@@ -368,9 +376,9 @@ pub fn m6_version_probe(
                     info,
                     size,
                     pack,
-                    major: MAJOR,
-                    minor: MINOR,
-                    build: BUILD,
+                    major: WIN32_MAJOR,
+                    minor: WIN32_MINOR,
+                    build: WIN32_BUILD,
                     suite: SUITE,
                     product: PRODUCT,
                 },
@@ -384,9 +392,9 @@ pub fn m6_version_probe(
                     info,
                     size,
                     pack,
-                    major: MAJOR,
-                    minor: MINOR,
-                    build: BUILD,
+                    major: WIN32_MAJOR,
+                    minor: WIN32_MINOR,
+                    build: WIN32_BUILD,
                     suite: 0x300,
                     product: PRODUCT,
                 },
@@ -396,16 +404,16 @@ pub fn m6_version_probe(
             p.eax(0);
             let args = verify_args(info, VER_SUITENAME, mask(6, VER_OR));
             p.call(VERIFY, &args);
-            p.eax(1);
+            p.eax(0);
             request(
                 &mut p,
                 &Requested {
                     info,
                     size,
                     pack,
-                    major: MAJOR,
-                    minor: MINOR,
-                    build: BUILD,
+                    major: WIN32_MAJOR,
+                    minor: WIN32_MINOR,
+                    build: WIN32_BUILD,
                     suite: 0x200,
                     product: PRODUCT,
                 },
@@ -483,7 +491,7 @@ pub fn m6_version_probe(
                 p.call(VERIFY, &args);
                 p.eax(0);
                 p.call(LAST_ERROR, &[]);
-                p.eax(160);
+                p.eax(87);
             }
             // An empty type mask, an empty condition mask and a type bit outside
             // the documented eight are all invalid arguments.
@@ -496,7 +504,7 @@ pub fn m6_version_probe(
                 p.call(VERIFY, &args);
                 p.eax(0);
                 p.call(LAST_ERROR, &[]);
-                p.eax(160);
+                p.eax(87);
             }
             // The predicate is defined over OSVERSIONINFOEX; the shorter
             // structure has no suite, product or service-pack fields to read.
@@ -506,7 +514,7 @@ pub fn m6_version_probe(
             p.call(VERIFY, &args);
             p.eax(0);
             p.call(LAST_ERROR, &[]);
-            p.eax(160);
+            p.eax(87);
             // The Rtl spelling reports the same refusals as STATUS_INVALID_PARAMETER.
             request(
                 &mut p,

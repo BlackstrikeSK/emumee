@@ -64,6 +64,8 @@ CHECKERS = {
     'emumee.native-semantic.affinity-query.v1': 'native_pe_semantic_affinity_query',
     'emumee.native-semantic.console-output.v1': 'native_pe_semantic_console_output',
     'emumee.native-semantic.memory-status.v1': 'native_pe_semantic_memory_status',
+    'emumee.native-semantic.byte-order.v1': 'native_pe_semantic_byte_order',
+    'emumee.native-semantic.sid-helpers.v1': 'native_pe_semantic_sid_helpers',
 }
 
 

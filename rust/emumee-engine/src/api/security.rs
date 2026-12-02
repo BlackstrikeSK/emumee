@@ -19,6 +19,7 @@ const ERROR_SUCCESS: u32 = 0;
 const ERROR_INSUFFICIENT_BUFFER: u32 = 122;
 const ERROR_INVALID_PARAMETER: u32 = 87;
 const ERROR_NONE_MAPPED: u32 = 1332;
+const ERROR_INVALID_SID: u32 = 1337;
 const ERROR_NO_TOKEN: u32 = 1008;
 const ERROR_NOT_ALL_ASSIGNED: u32 = 1300;
 const ERROR_INVALID_HANDLE: u32 = 6;
@@ -361,6 +362,24 @@ fn read_sid(engine: &Unicorn<Trace>, address: u64) -> Result<Vec<u8>> {
     read(engine, address, 8 + count * 4)
 }
 
+/// The length Windows derives from a SID's count byte, without validation.
+fn sid_length(engine: &Unicorn<Trace>, address: u64) -> Result<u64> {
+    let count = read(engine, address.wrapping_add(1), 1)?[0];
+    Ok(8 + u64::from(count) * 4)
+}
+
+/// Answer `address + offset` in the guest's pointer width.
+fn sid_offset(engine: &mut Unicorn<Trace>, address: u64, offset: u64) -> Result<u64> {
+    engine.get_data_mut().apis.last_error = ERROR_SUCCESS;
+    let value = address.wrapping_add(offset);
+    Ok(if ptr_width(engine) == 8 {
+        value
+    } else {
+        value & 0xFFFF_FFFF
+    })
+}
+
+#[cfg(test)]
 fn sid_is_valid(bytes: &[u8]) -> bool {
     bytes.len() >= 8 && bytes[0] == 1 && bytes[1] <= 15 && bytes.len() == 8 + bytes[1] as usize * 4
 }
@@ -418,11 +437,15 @@ fn identity(engine: &Unicorn<Trace>) -> (String, String) {
 
 pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> Result<u64> {
     match call {
+        // The SID helpers follow the installed x86 and x64 libraries. A
+        // successful call keeps the caller's last error. Windows faults on a
+        // null or unreadable SID, and these calls end with an access error.
         Call::AllocateAndInitializeSid => {
             // (authority, count, sub0..sub7, pSid)
             let count = args[1] as u8;
-            if args[0] == 0 || args[10] == 0 || count > 8 {
-                return fail(engine, ERROR_INVALID_PARAMETER);
+            // The count is refused before either pointer is used.
+            if count > 8 {
+                return fail(engine, ERROR_INVALID_SID);
             }
             let authority = read(engine, args[0], 6)?;
             let mut bytes = Vec::new();
@@ -435,12 +458,12 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             let address = heap::alloc(engine, bytes.len() as u64)?;
             put(engine, address, &bytes)?;
             write_pointer(engine, args[10], address)?;
-            succeed(engine)
+            Ok(1)
         }
         Call::InitializeSid => {
             // (pSid, pIdentifierAuthority, nSubAuthorityCount)
             let count = args[2] as u8;
-            if args[0] == 0 || args[1] == 0 || count > 15 {
+            if count > 15 {
                 return fail(engine, ERROR_INVALID_PARAMETER);
             }
             let authority = read(engine, args[1], 6)?;
@@ -449,7 +472,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             // Only the header is initialized; sub-authorities stay the
             // caller's to fill, as the real function leaves them.
             put(engine, args[0], &bytes)?;
-            succeed(engine)
+            Ok(1)
         }
         Call::FreeSid => {
             heap::release(engine, args[0])?;
@@ -457,48 +480,46 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             Ok(0)
         }
         Call::GetLengthSid => {
-            let sid = read_sid(engine, args[0])?;
-            Ok(sid.len() as u64)
+            // Windows clears the last error and trusts the count byte.
+            engine.get_data_mut().apis.last_error = ERROR_SUCCESS;
+            sid_length(engine, args[0])
         }
         Call::CopySid => {
-            // (nDestinationSidLength, pDestinationSid, pSourceSid)
-            let source = read_sid(engine, args[2])?;
-            if args[1] == 0 || (args[0] as usize) < source.len() {
+            // (nDestinationSidLength, pDestinationSid, pSourceSid). The
+            // source is copied by its own count without validation.
+            let length = sid_length(engine, args[2])?;
+            if u64::from(args[0] as u32) < length {
                 return fail(engine, ERROR_INSUFFICIENT_BUFFER);
             }
+            let source = read(engine, args[2], length)?;
             put(engine, args[1], &source)?;
-            succeed(engine)
+            Ok(1)
         }
         Call::EqualSid => {
-            let left = read_sid(engine, args[0])?;
-            let right = read_sid(engine, args[1])?;
+            // Revision and count must match, then the counted bytes.
             engine.get_data_mut().apis.last_error = ERROR_SUCCESS;
-            Ok((left == right) as u64)
+            let left = read(engine, args[0], 2)?;
+            let right = read(engine, args[1], 2)?;
+            if left != right {
+                return Ok(0);
+            }
+            let length = 8 + u64::from(left[1]) * 4;
+            Ok((read(engine, args[0], length)? == read(engine, args[1], length)?) as u64)
         }
         Call::IsValidSid => {
-            let Ok(sid) = read_sid(engine, args[0]) else {
-                return Ok(0);
-            };
-            Ok(sid_is_valid(&sid) as u64)
+            // Windows contains a faulting read and reports an invalid SID.
+            match read(engine, args[0], 2) {
+                Ok(header) if header[0] == 1 && header[1] <= 15 => Ok(1),
+                _ => fail(engine, ERROR_INVALID_SID),
+            }
         }
         // These three answer pointers into the caller's own SID, exactly as
-        // Windows does, so a caller can read and even edit in place.
-        Call::GetSidIdentifierAuthority => {
-            read_sid(engine, args[0])?;
-            Ok(args[0] + 2)
-        }
-        Call::GetSidSubAuthorityCount => {
-            read_sid(engine, args[0])?;
-            Ok(args[0] + 1)
-        }
+        // Windows does, so a caller can read and even edit in place. They
+        // clear the last error and read nothing, so any address is answered.
+        Call::GetSidIdentifierAuthority => sid_offset(engine, args[0], 2),
+        Call::GetSidSubAuthorityCount => sid_offset(engine, args[0], 1),
         Call::GetSidSubAuthority => {
-            let sid = read_sid(engine, args[0])?;
-            let index = args[1] as u32;
-            ensure!(
-                index < sid[1] as u32,
-                "Sub-authority index is outside the SID"
-            );
-            Ok(args[0] + 8 + index as u64 * 4)
+            sid_offset(engine, args[0], 8 + u64::from(args[1] as u32) * 4)
         }
         Call::LookupAccountName { wide } => lookup_account_name(engine, args, wide),
         Call::LookupAccountSid { wide } => lookup_account_sid(engine, args, wide),

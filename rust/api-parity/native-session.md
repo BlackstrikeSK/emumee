@@ -1,5 +1,11 @@
 # Native PE session checkpoint
 
+## Winsock byte order and ADVAPI32 SID helpers
+
+The rebuilt release at `output/rust-pe-sid-byteorder-followup-20261202/` closes 1042 contracts and leaves 1548 open.
+The new rows cover named and numbered Winsock byte-order helpers and the ten
+ADVAPI32 SID helpers, measured against the installed x86 and x64 libraries.
+
 ## COM apartments, system information and Windows directories
 
 The rebuilt release at `output/rust-pe-com-system-followup-20261202/` closes 1006 contracts and leaves 1584 open.

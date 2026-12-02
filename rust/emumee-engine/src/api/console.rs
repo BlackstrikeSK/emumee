@@ -388,7 +388,12 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             {
                 Ok(Some(_)) => Ok(2),
                 Err(error) => fail(engine, error, 0),
-                Ok(None) => match engine.get_data().apis.files.size(args[0], OWNER) {
+                Ok(None) => match engine
+                    .get_data()
+                    .apis
+                    .files
+                    .size(args[0], user_processes::pid(engine))
+                {
                     Ok(_) => Ok(1),
                     Err(error) => {
                         engine.get_data_mut().apis.last_error = error.win32;

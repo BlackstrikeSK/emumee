@@ -1,6 +1,9 @@
 //! Bounded Windows text APIs over guest bytes and fixed code-page tables.
 use super::*;
-use emumee_core::{codepage::CodePage, persona::Encoding};
+use emumee_core::{
+    codepage::{CodePage, map_case_ansi_byte, map_case_unit},
+    persona::Encoding,
+};
 #[cfg(test)]
 #[path = "winstrings_tests.rs"]
 mod tests;
@@ -24,13 +27,37 @@ pub(super) enum Call {
     CpInfo,
     Dbcs,
     CharOem,
+    OemAnsi,
+    Case {
+        wide: bool,
+        upper: bool,
+        counted: bool,
+    },
+    Cursor {
+        wide: bool,
+        previous: bool,
+    },
     Presence,
     Concat(bool),
-    Copy { wide: bool, bounded: bool },
-    Ordinal { wide: bool, fold: bool },
-    SubString { wide: bool, fold: bool },
-    CharType { locale: bool, narrow: bool },
-    MapString { wide: bool },
+    Copy {
+        wide: bool,
+        bounded: bool,
+    },
+    Ordinal {
+        wide: bool,
+        fold: bool,
+    },
+    SubString {
+        wide: bool,
+        fold: bool,
+    },
+    CharType {
+        locale: bool,
+        narrow: bool,
+    },
+    MapString {
+        wide: bool,
+    },
     Ipv4Text,
 }
 pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T, C)> {
@@ -51,6 +78,40 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T, C)
             (Call::Find, 6, T::U32)
         }
         "CharUpperW" if strings || module == "user32" => (Call::Upper, 1, T::Pointer),
+        "CharUpperA" | "CharLowerA" | "CharLowerW" if module == "user32" => (
+            Call::Case {
+                wide: name.ends_with('W'),
+                upper: name.starts_with("CharUpper"),
+                counted: false,
+            },
+            1,
+            T::Pointer,
+        ),
+        "CharLowerBuffA" | "CharLowerBuffW" | "CharUpperBuffA" | "CharUpperBuffW"
+            if module == "user32" =>
+        {
+            (
+                Call::Case {
+                    wide: name.ends_with('W'),
+                    upper: name.starts_with("CharUpper"),
+                    counted: true,
+                },
+                2,
+                T::U32,
+            )
+        }
+        "CharNextA" | "CharNextW" | "CharPrevA" | "CharPrevW" if module == "user32" => {
+            let previous = name.starts_with("CharPrev");
+            (
+                Call::Cursor {
+                    wide: name.ends_with('W'),
+                    previous,
+                },
+                1 + usize::from(previous),
+                T::Pointer,
+            )
+        }
+        "OemToCharA" if module == "user32" => (Call::OemAnsi, 2, T::U32),
         "_wcslwr" if crt => {
             convention = C::Cdecl;
             (Call::Lower, 1, T::Pointer)
@@ -236,16 +297,121 @@ fn text(engine: &Unicorn<Trace>, at: u64, count: i32, wide: bool) -> Option<Stri
         CodePage::Ansi1252.decode(&b)
     }
 }
-fn unsupported<T>(engine: &mut Unicorn<Trace>, reason: &str, value: T) -> T {
+pub(super) fn unsupported<T>(engine: &mut Unicorn<Trace>, reason: &str, value: T) -> T {
     let state = &mut engine.get_data_mut().apis.winstrings;
     if state.len() < 1024 && !state.iter().any(|s| s == reason) {
         state.push(reason.into());
     }
     value
 }
+
+fn map_case(
+    engine: &mut Unicorn<Trace>,
+    args: &[u64],
+    wide: bool,
+    upper: bool,
+    counted: bool,
+) -> Result<u64> {
+    let address = args[0];
+    if !counted && address <= 0xffff {
+        return Ok(if wide {
+            u64::from(map_case_unit(address as u16, upper))
+        } else {
+            (address & 0xff00) | u64::from(map_case_ansi_byte(address as u8, upper))
+        });
+    }
+    let count = if counted { args[1] as u32 } else { 0 };
+    if counted && count == 0 {
+        return Ok(0);
+    }
+    let failure = if counted { 0 } else { address };
+    if count as usize > LIMIT {
+        return Ok(unsupported(
+            engine,
+            "User32 case mapping count exceeds bound",
+            failure,
+        ));
+    }
+    let Some(mut bytes) = raw(
+        engine,
+        address,
+        if counted { count as i32 } else { -1 },
+        wide,
+    ) else {
+        return Ok(unsupported(
+            engine,
+            "User32 case mapping source inaccessible",
+            failure,
+        ));
+    };
+    if !bytes.is_empty() {
+        if !accessible(engine, address, bytes.len(), P::WRITE) {
+            return Ok(unsupported(
+                engine,
+                "User32 case mapping destination inaccessible",
+                failure,
+            ));
+        }
+        if wide {
+            for unit in bytes.chunks_exact_mut(2) {
+                let value = u16::from_le_bytes([unit[0], unit[1]]);
+                unit.copy_from_slice(&map_case_unit(value, upper).to_le_bytes());
+            }
+        } else {
+            for byte in &mut bytes {
+                *byte = map_case_ansi_byte(*byte, upper);
+            }
+        }
+        put(engine, address, &bytes)?;
+    }
+    Ok(if counted { u64::from(count) } else { address })
+}
+
 pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> Result<u64> {
     Ok(match call {
         Call::Ansi => 1252,
+        Call::Case {
+            wide,
+            upper,
+            counted,
+        } => map_case(engine, args, wide, upper, counted)?,
+        Call::Cursor { wide, previous } => {
+            let start = args[0];
+            let step = if wide { 2 } else { 1 };
+            if start == 0 {
+                0
+            } else if previous {
+                let distance = args[1].saturating_sub(start);
+                start + distance.saturating_sub(1) / step * step
+            } else {
+                match read(engine, start, step) {
+                    Ok(unit) if unit.iter().any(|byte| *byte != 0) => {
+                        start.checked_add(step).unwrap_or(start)
+                    }
+                    Ok(_) => start,
+                    Err(_) => unsupported(engine, "CharNext: inaccessible source", start),
+                }
+            }
+        }
+        Call::OemAnsi => {
+            let Some(bytes) = raw(engine, args[0], -1, false) else {
+                return Ok(unsupported(engine, "OemToCharA: inaccessible source", 0));
+            };
+            let source = CodePage::Oem437
+                .decode(&bytes)
+                .expect("CP437 decodes every byte");
+            let (mut converted, _) = CodePage::Ansi1252.encode(&source, b'?');
+            converted.push(0);
+            if !accessible(engine, args[1], converted.len(), P::WRITE) {
+                return Ok(unsupported(
+                    engine,
+                    "OemToCharA: inaccessible destination",
+                    0,
+                ));
+            }
+            put(engine, args[1], &converted)?;
+            1
+        }
         Call::OemPage => 437,
         Call::Dbcs => 0,
         Call::ValidPage => u64::from(CodePage::resolve(args[0] as u32, 437).is_some()),
@@ -313,11 +479,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                     return Ok(unsupported(engine, "wcsncmp: inaccessible string", 0));
                 };
                 if left != right {
-                    return Ok(if left < right {
-                        u64::from(u32::MAX)
-                    } else {
-                        1
-                    });
+                    return Ok(if left < right { u64::from(u32::MAX) } else { 1 });
                 }
                 if left == 0 {
                     return Ok(0);
@@ -860,10 +1022,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             let octets = read(engine, args[0], 4)?;
             let capacity = u32::from_le_bytes(read(engine, args[3], 4)?.try_into().unwrap());
             let port = (args[1] & 0xffff) as u16;
-            let mut rendered = format!(
-                "{}.{}.{}.{}",
-                octets[0], octets[1], octets[2], octets[3]
-            );
+            let mut rendered = format!("{}.{}.{}.{}", octets[0], octets[1], octets[2], octets[3]);
             if port != 0 {
                 rendered.push(':');
                 rendered.push_str(&port.swap_bytes().to_string());
@@ -874,10 +1033,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 put(engine, args[3], &required.to_le_bytes())?;
                 return Ok(STATUS_INVALID_PARAMETER);
             }
-            let mut bytes: Vec<u8> = rendered
-                .encode_utf16()
-                .flat_map(u16::to_le_bytes)
-                .collect();
+            let mut bytes: Vec<u8> = rendered.encode_utf16().flat_map(u16::to_le_bytes).collect();
             bytes.extend([0, 0]);
             put(engine, args[2], &bytes)?;
             put(engine, args[3], &required.to_le_bytes())?;

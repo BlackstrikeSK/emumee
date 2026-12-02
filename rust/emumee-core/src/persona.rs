@@ -1361,7 +1361,9 @@ impl Persona {
                 if path.encode_utf16().count() > 259 {
                     return Err(error(87, "guest temporary path exceeds legacy limit"));
                 }
-                format!("{}\\", absolute(path)?.trim_end_matches('\\'))
+                let canonical =
+                    absolute(path).map_err(|_| error(87, "invalid guest temporary path"))?;
+                format!("{}\\", canonical.trim_end_matches('\\'))
             }
         };
         sized_string(

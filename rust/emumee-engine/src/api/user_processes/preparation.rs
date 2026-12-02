@@ -407,11 +407,26 @@ pub(super) fn create(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) -> R
         .unwrap_or(ROOT)
         + 1;
     let mut model = Persona::new(engine.get_data().apis.persona.model.config().clone())?;
-    let directory = if args[7] != 0 {
-        Some(files::path(engine, args[7], wide)?)
-    } else {
+    let parent_files = &engine.get_data().apis.files;
+    let directory_plan = if args[7] == 0 {
         None
+    } else {
+        let requested = match filesystem_metadata::name(engine, args[7], wide) {
+            Ok(path) => path,
+            Err(error) => {
+                if let Some(error) = error.downcast_ref::<emumee_core::filesystem::FileError>() {
+                    return Ok(failure(engine, error.win32));
+                }
+                return Err(error);
+            }
+        };
+        match parent_files.directory_plan(&requested) {
+            Ok(plan) => Some(plan),
+            Err(error) => return Ok(failure(engine, error.win32)),
+        }
     };
+    let child_files = parent_files.fork_process_view(directory_plan)?;
+    let directory = child_files.current_directory().to_owned();
     let inherited = engine
         .get_data()
         .apis
@@ -429,7 +444,7 @@ pub(super) fn create(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) -> R
             arguments: vec![],
             force_quotes: vec![],
             command_line: (!command.is_empty()).then_some(command),
-            current_directory: directory,
+            current_directory: Some(directory),
             environment_overrides: inherited,
         },
     )?;
@@ -437,7 +452,7 @@ pub(super) fn create(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) -> R
         engine.get_data().architecture,
         model,
         Default::default(),
-        engine.get_data().apis.files.snapshot_without_handles(),
+        child_files,
     );
     let mut trace = Trace::new(engine.get_data().architecture);
     trace.apis = apis;

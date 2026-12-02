@@ -33,6 +33,7 @@ pub struct Upload {
     pub total: Option<usize>,
 }
 pub(super) fn download(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) -> Result<u64> {
+    let file_owner = user_processes::pid(engine);
     ensure!(
         args[0] == 0 && args[3] == 0 && args[4] == 0,
         "URLMon binding context, reserved flags or callback are not modeled"
@@ -107,7 +108,7 @@ pub(super) fn download(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) ->
             .get_data_mut()
             .apis
             .files
-            .open(&path, 0x40000000, 1, 2, 1024);
+            .open(&path, 0x40000000, 1, 2, file_owner);
         let handle = match opened {
             Ok((handle, _)) => handle,
             Err(error) if matches!(error.win32, 3 | 5 | 32) => {
@@ -121,8 +122,8 @@ pub(super) fn download(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) ->
             Err(error) => return Err(error.into()),
         };
         event.destination_created = true;
-        let write = engine.get_data_mut().apis.files.write(handle, 1024, &body);
-        let close = engine.get_data_mut().apis.files.close(handle, 1024);
+        let write = engine.get_data_mut().apis.files.write(handle, file_owner, &body);
+        let close = engine.get_data_mut().apis.files.close(handle, file_owner);
         ensure!(write? == body.len(), "URLMon virtual write was partial");
         close?;
         engine.get_data_mut().apis.captures.add(
@@ -158,6 +159,7 @@ pub(super) fn download_to_cache(
     args: &[u64],
     wide: bool,
 ) -> Result<u64> {
+    let file_owner = user_processes::pid(engine);
     ensure!(
         args[0] == 0 && args[4] == 0 && args[5] == 0,
         "URLMon binding context, reserved flags or callback are not modeled"
@@ -249,10 +251,10 @@ pub(super) fn download_to_cache(
             .get_data_mut()
             .apis
             .files
-            .open(&path, 0x40000000, 1, 2, 1024)?;
+            .open(&path, 0x40000000, 1, 2, file_owner)?;
         event.destination_created = true;
-        let write = engine.get_data_mut().apis.files.write(handle, 1024, &body);
-        let close = engine.get_data_mut().apis.files.close(handle, 1024);
+        let write = engine.get_data_mut().apis.files.write(handle, file_owner, &body);
+        let close = engine.get_data_mut().apis.files.close(handle, file_owner);
         ensure!(write? == body.len(), "URLMon virtual write was partial");
         close?;
         engine.get_data_mut().apis.captures.add(

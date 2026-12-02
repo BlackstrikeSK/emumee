@@ -5,6 +5,7 @@
 use super::*;
 
 const LIMIT: u64 = 32768;
+const MAX_PATH: usize = 260;
 const SEP: u16 = b'\\' as u16;
 const SLASH: u16 = b'/' as u16;
 const DOT: u16 = b'.' as u16;
@@ -15,6 +16,7 @@ pub(super) enum Call {
     AddBackslash,
     Append,
     Canonicalize,
+    CopyWidePath,
     FindExtension,
     FindFileName,
     IsRelative,
@@ -29,20 +31,19 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T, bo
         return None;
     }
     let wide = name.ends_with('W');
-    // `PathCanonicalize` with no width tail is the narrow export.
     let (call, count, returns) = match name {
         "PathAddBackslashA" | "PathAddBackslashW" => (Call::AddBackslash, 1, T::Pointer),
         "PathAppendA" | "PathAppendW" => (Call::Append, 2, T::U32),
-        "PathCanonicalize" | "PathCanonicalizeA" | "PathCanonicalizeW" => {
-            (Call::Canonicalize, 2, T::U32)
-        }
+        // The frozen unsuffixed hook copies UTF-16 without normalization.
+        "PathCanonicalize" => (Call::CopyWidePath, 2, T::U32),
+        "PathCanonicalizeA" | "PathCanonicalizeW" => (Call::Canonicalize, 2, T::U32),
         "PathFindExtensionA" | "PathFindExtensionW" => (Call::FindExtension, 1, T::Pointer),
         "PathFindFileNameA" | "PathFindFileNameW" => (Call::FindFileName, 1, T::Pointer),
         "PathIsRelativeA" | "PathIsRelativeW" => (Call::IsRelative, 1, T::U32),
-        "PathRemoveExtensionA" | "PathRemoveExtensionW" => (Call::RemoveExtension, 1, T::U32),
+        "PathRemoveExtensionA" | "PathRemoveExtensionW" => (Call::RemoveExtension, 1, T::Void),
         "PathRemoveFileSpecA" | "PathRemoveFileSpecW" => (Call::RemoveFileSpec, 1, T::U32),
         "PathRenameExtensionA" | "PathRenameExtensionW" => (Call::RenameExtension, 2, T::U32),
-        "PathStripPathA" | "PathStripPathW" => (Call::StripPath, 1, T::U32),
+        "PathStripPathA" | "PathStripPathW" => (Call::StripPath, 1, T::Void),
         _ => return None,
     };
     Some((call, count, returns, wide))
@@ -120,7 +121,13 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call, wide
     match call {
         Call::AddBackslash => {
             let mut units = read_units(engine, args[0], wide)?;
-            if units.last() != Some(&SEP) {
+            if units.len() >= MAX_PATH {
+                return Ok(0);
+            }
+            if !units.is_empty() && units.last() != Some(&SEP) {
+                if units.len() + 1 == MAX_PATH {
+                    return Ok(0);
+                }
                 units.push(SEP);
                 write_units(engine, args[0], &units, wide)?;
             }
@@ -153,6 +160,11 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call, wide
             write_units(engine, args[0], &canonical, wide)?;
             Ok(1)
         }
+        Call::CopyWidePath => {
+            let src = read_units(engine, args[1], true)?;
+            write_units(engine, args[0], &src, true)?;
+            Ok(1)
+        }
         Call::FindExtension => Ok(args[0] + extension_index(&read_units(engine, args[0], wide)?) as u64 * w),
         Call::FindFileName => {
             let units = read_units(engine, args[0], wide)?;
@@ -176,19 +188,39 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call, wide
         }
         Call::RemoveFileSpec => {
             let units = read_units(engine, args[0], wide)?;
-            let cut = match units.iter().rposition(|&u| is_sep(u)) {
-                Some(index) if index > 0 && units[index - 1] == COLON => index + 1, // keep root slash
-                Some(index) => index,
-                None => 0,
+            let prefix = match units.as_slice() {
+                [SEP, SEP, ..] => 2,
+                [SEP, ..] => 1,
+                [drive, COLON, rest @ ..]
+                    if u8::try_from(*drive).is_ok_and(|letter| letter.is_ascii_alphabetic()) =>
+                {
+                    2 + usize::from(rest.first() == Some(&SEP))
+                }
+                _ => 0,
             };
-            let changed = cut != units.len();
+            let cut = units
+                .iter()
+                .rposition(|&unit| unit == SEP)
+                .unwrap_or_default()
+                .max(prefix);
+            if cut == units.len() {
+                return Ok(0);
+            }
             write_units(engine, args[0], &units[..cut], wide)?;
-            Ok(changed as u64)
+            Ok(1)
         }
         Call::RenameExtension => {
             let mut units = read_units(engine, args[0], wide)?;
             let ext = read_units(engine, args[1], wide)?;
-            units.truncate(extension_index(&units));
+            let end = units
+                .iter()
+                .rposition(|&unit| unit == DOT || unit == SEP || unit == u16::from(b' '))
+                .filter(|&index| units[index] == DOT)
+                .unwrap_or(units.len());
+            if end + ext.len() >= MAX_PATH {
+                return Ok(0);
+            }
+            units.truncate(end);
             units.extend(ext);
             write_units(engine, args[0], &units, wide)?;
             Ok(1)

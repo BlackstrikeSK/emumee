@@ -421,9 +421,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                         .get(&name)?
                         .is_none()
                 {
-                    bail!(
-                        "Deleting an absent environment variable requires a verified native error contract"
-                    );
+                    return Ok(1);
                 }
                 engine.get_data_mut().apis.persona.model.set_variable(
                     OWNER,

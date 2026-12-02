@@ -560,9 +560,10 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                         record.writable,
                         "CRT stream was not opened for writing"
                     );
+                    let file_owner = user_processes::pid(engine);
                     engine.get_data_mut().apis.files.write(
                         record.handle,
-                        OWNER,
+                        file_owner,
                         value.as_bytes(),
                     )?;
                 }

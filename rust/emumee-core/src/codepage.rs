@@ -1,5 +1,50 @@
 //! Fixed guest code pages. Tables and conversions never consult the host locale.
 use crate::persona::Encoding;
+
+/// Apply a case mapping only when it fits in one UTF-16 code unit.
+pub fn map_case_unit(unit: u16, upper: bool) -> u16 {
+    fn single(mut mapped: impl Iterator<Item = char>, original: u16) -> u16 {
+        match (mapped.next(), mapped.next()) {
+            (Some(character), None) => u32::from(character).try_into().unwrap_or(original),
+            _ => original,
+        }
+    }
+    let Some(character) = char::from_u32(u32::from(unit)) else {
+        return unit;
+    };
+    if upper {
+        single(character.to_uppercase(), unit)
+    } else {
+        single(character.to_lowercase(), unit)
+    }
+}
+
+/// Preserve a CP1252 byte if its mapped form cannot fit in that code page.
+pub fn map_case_ansi_byte(unit: u8, upper: bool) -> u8 {
+    if unit.is_ascii() {
+        return if upper {
+            unit.to_ascii_uppercase()
+        } else {
+            unit.to_ascii_lowercase()
+        };
+    }
+    let page = CodePage::Ansi1252;
+    let Some(source) = page.decode(&[unit]) else {
+        return unit;
+    };
+    let scalar = source
+        .chars()
+        .next()
+        .expect("one decoded single-byte character");
+    let mapped = char::from_u32(u32::from(map_case_unit(scalar as u16, upper)))
+        .expect("case mapping of a valid character");
+    let (encoded, replaced) = page.encode(mapped.encode_utf8(&mut [0; 4]), unit);
+    match (replaced, encoded.as_slice()) {
+        (false, [byte]) => *byte,
+        _ => unit,
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum CodePage {
     Oem437,
@@ -101,6 +146,16 @@ include!("codepage850.rs");
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn case_mappings_keep_single_byte_and_unit_widths() {
+        assert_eq!(map_case_ansi_byte(0xe9, true), 0xc9);
+        assert_eq!(map_case_ansi_byte(0x9f, false), 0xff);
+        assert_eq!(map_case_ansi_byte(0xdf, true), 0xdf);
+        assert_eq!(map_case_ansi_byte(0x81, true), 0x81);
+        assert_eq!(map_case_unit(0x0130, false), 0x0130);
+        assert_eq!(map_case_unit(0xd800, true), 0xd800);
+        assert_eq!(map_case_unit(0x00c9, false), 0x00e9);
+    }
     #[test]
     fn fixed_single_byte_pages_roundtrip_and_substitute_without_best_fit() {
         for page in [CodePage::Oem437, CodePage::Oem850, CodePage::Ansi1252] {

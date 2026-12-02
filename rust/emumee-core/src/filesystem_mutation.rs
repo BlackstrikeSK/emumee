@@ -74,6 +74,7 @@ impl VirtualFileSystem {
         let id = self.named_handles(&path).next().map(|(id, _)| *id);
         let seeded = self.metadata.native_seeded.contains(&path);
         let data = self.files.remove(&path).unwrap();
+        self.file_writers.remove(&path);
         if let Some(id) = id {
             for h in self
                 .handles
@@ -136,6 +137,7 @@ impl VirtualFileSystem {
         let attributes = self.metadata.attributes_for(&old);
         let data = data.clone(); // all fallible checks precede publication
         self.files.insert(new.clone(), data);
+        self.file_writers.remove(&new);
         self.total = total;
         self.metadata.copy_file_name(&new, display, attributes);
         Ok(())
@@ -211,6 +213,10 @@ impl VirtualFileSystem {
         let replaced = self.files.remove(&new).map_or(0, |v| v.len());
         let data = self.files.remove(&old).unwrap();
         self.files.insert(new.clone(), data);
+        self.file_writers.remove(&new);
+        if let Some(writer) = self.file_writers.remove(&old) {
+            self.file_writers.insert(new.clone(), writer);
+        }
         self.total -= replaced;
         for h in self
             .handles

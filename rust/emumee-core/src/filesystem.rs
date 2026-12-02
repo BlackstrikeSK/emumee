@@ -82,6 +82,7 @@ pub struct VirtualFileSystem {
     directories: BTreeSet<String>,
     files: BTreeMap<String, Vec<u8>>,
     handles: BTreeMap<u64, OpenFile>,
+    file_writers: BTreeMap<String, u64>,
     next_handle: u64,
     native_file_issues: u64,
     total: usize,
@@ -92,6 +93,56 @@ impl Default for VirtualFileSystem {
     }
 }
 impl VirtualFileSystem {
+    /// Set up the process-local view before the scheduler installs the shared backing.
+    pub fn fork_process_view(&self, directory: Option<DirectoryPlan>) -> Result<Self> {
+        let current_directory = if let Some(plan) = directory {
+            if !self.is_directory(plan.display())? {
+                return Err(error(3, "planned current directory is no longer present"));
+            }
+            plan.display().to_owned()
+        } else {
+            self.current_directory.clone()
+        };
+        Ok(Self { current_directory, ..Self::new() })
+    }
+
+    pub fn swap_storage(&mut self, other: &mut Self) {
+        std::mem::swap(self, other);
+        std::mem::swap(&mut self.current_directory, &mut other.current_directory);
+    }
+
+    pub fn cleanup_process(&mut self, owner: u64) {
+        let handles = self
+            .handles
+            .iter()
+            .filter(|(_, open)| open.owner == owner && open.domain == FileDomain::User)
+            .map(|(handle, _)| *handle)
+            .collect::<Vec<_>>();
+        for handle in handles {
+            self.close_owned(handle);
+        }
+    }
+
+    pub fn take_modified_paths(&mut self, owner: u64) -> Vec<String> {
+        let paths = self
+            .file_writers
+            .iter()
+            .filter(|(_, writer)| **writer == owner)
+            .map(|(path, _)| path.clone())
+            .collect::<Vec<_>>();
+        for path in &paths {
+            self.file_writers.remove(path);
+        }
+        paths
+    }
+
+    fn mark_file_written(&mut self, handle: u64, owner: u64) {
+        let file = &self.handles[&handle];
+        if file.unlinked.is_none() {
+            self.file_writers.insert(file.path.clone(), owner);
+        }
+    }
+
     pub fn snapshot_without_handles(&self) -> Self {
         let mut snapshot = self.clone();
         for handle in self.handles.keys() {
@@ -111,6 +162,7 @@ impl VirtualFileSystem {
             directories: BTreeSet::from(["c:\\".into(), "c:\\workspace".into()]),
             files: BTreeMap::new(),
             handles: BTreeMap::new(),
+            file_writers: BTreeMap::new(),
             next_handle: 0x100,
             native_file_issues: 0,
             total: 0,
@@ -285,6 +337,9 @@ impl VirtualFileSystem {
             self.total -= self.files.get(&path).unwrap().len();
             self.files.get_mut(&path).unwrap().clear();
         }
+        if !exists || [2, 5].contains(&disposition) {
+            self.file_writers.insert(path.clone(), owner);
+        }
         // Reserved console aliases must never be reissued as ordinary files,
         // including retired aliases after many open/close cycles.
         self.next_handle = next_handle;
@@ -340,6 +395,9 @@ impl VirtualFileSystem {
     }
     pub fn seek(&mut self, handle: u64, owner: u64, offset: i64, method: u32) -> Result<u64> {
         let h = self.handle(handle, owner)?;
+        if !(h.access.read || h.access.write || h.access.append) {
+            return Err(error(5, "file handle lacks seek access"));
+        }
         let base = match method {
             0 => 0,
             1 => h.position,
@@ -348,8 +406,10 @@ impl VirtualFileSystem {
         };
         let position = base
             .checked_add_signed(offset)
-            .filter(|n| *n <= MAX_FILE as u64)
-            .ok_or_else(|| error(131, "negative or excessive seek"))?;
+            .ok_or_else(|| error(131, "negative guest file position"))?;
+        if position > MAX_FILE as u64 {
+            return Err(error(223, "guest file position exceeds modeled bound"));
+        }
         self.handles.get_mut(&handle).unwrap().position = position;
         Ok(position)
     }
@@ -397,6 +457,7 @@ impl VirtualFileSystem {
         file[position..end].copy_from_slice(data);
         self.total += growth;
         self.handles.get_mut(&handle).unwrap().position = end as u64;
+        self.mark_file_written(handle, owner);
         Ok(data.len())
     }
     /// Move the end of the file to the handle's current position, growing with
@@ -423,6 +484,9 @@ impl VirtualFileSystem {
             self.total -= current - position;
         }
         self.file_bytes_mut(handle).resize(position, 0);
+        if position != current {
+            self.mark_file_written(handle, owner);
+        }
         Ok(position as u64)
     }
     pub fn contents(&self, path: &str) -> Result<Option<&[u8]>> {
@@ -435,6 +499,36 @@ impl VirtualFileSystem {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shared_storage_keeps_process_views_handle_owners_and_cleanup_separate() {
+        let mut parent = VirtualFileSystem::new();
+        parent.create_directory("Child").unwrap();
+        let plan = parent.directory_plan("Child").unwrap();
+        let mut child = parent.fork_process_view(Some(plan)).unwrap();
+        let (held, _) = parent.open("Child\\held.bin", 0x40000000, 0, 1, 1024).unwrap();
+        let (first, _) = parent.open("Child\\shared.bin", 0x40000000, 7, 1, 1024).unwrap();
+        parent.write(first, 1024, b"parent").unwrap();
+        parent.close(first, 1024).unwrap();
+
+        parent.swap_storage(&mut child);
+        assert_eq!(child.current_directory(), r"C:\workspace\Child");
+        assert_eq!(parent.current_directory(), r"C:\workspace");
+        assert_eq!(child.close(held, 1025).unwrap_err().win32, 6);
+        assert_eq!(child.open("held.bin", 0x80000000, 7, 3, 1025).unwrap_err().win32, 32);
+        let (second, _) = child.open("shared.bin", 0xc0000000, 0, 3, 1025).unwrap();
+        assert_eq!(child.read(second, 1025, 8).unwrap(), b"parent");
+        child.seek(second, 1025, 0, 0).unwrap();
+        child.write(second, 1025, b"edited").unwrap();
+        assert_eq!(child.take_modified_paths(1025), [r"c:\workspace\child\shared.bin"]);
+        child.cleanup_process(1025);
+
+        parent.swap_storage(&mut child);
+        assert_eq!(parent.size(held, 1024).unwrap(), 0);
+        assert_eq!(parent.size(second, 1024).unwrap_err().win32, 6);
+        let (read, _) = parent.open("Child\\shared.bin", 0x80000000, 7, 3, 1024).unwrap();
+        assert_eq!(parent.read(read, 1024, 8).unwrap(), b"edited");
+    }
+
     #[test]
     fn process_snapshot_copies_guest_bytes_without_granting_parent_handles() {
         let mut parent = VirtualFileSystem::new();

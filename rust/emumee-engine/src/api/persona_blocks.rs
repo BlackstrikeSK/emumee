@@ -206,7 +206,7 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(super::Call, usize
         "GetEnvironmentStrings" | "GetEnvironmentStringsA" | "GetEnvironmentStringsW" => {
             (super::Call::Blocks(Call::Get(encoding)), 0, T::Pointer)
         }
-        "FreeEnvironmentStringsA" | "FreeEnvironmentStringsW" => {
+        "FreeEnvironmentStrings" | "FreeEnvironmentStringsA" | "FreeEnvironmentStringsW" => {
             (super::Call::Blocks(Call::Free(encoding)), 1, T::U32)
         }
         _ => return None,

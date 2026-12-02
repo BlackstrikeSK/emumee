@@ -60,6 +60,46 @@ fn days_before(year: i64) -> i64 {
     let previous = year - 1;
     previous * 365 + previous / 4 - previous / 100 + previous / 400
 }
+fn month_lengths(year: i64) -> [i64; 12] {
+    [
+        31,
+        28 + i64::from(leap(year)),
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ]
+}
+
+/// Convert the Win32 SYSTEMTIME layout in UTC to FILETIME. The weekday
+/// field is ignored. This is the bounded inverse of the modeled calendar.
+pub fn system_time_to_filetime(fields: [u16; 8]) -> Result<u64, TimeError> {
+    let [year, month, _, day, hour, minute, second, millisecond] = fields.map(i64::from);
+    if !(1601..=9999).contains(&year) || !(1..=12).contains(&month) {
+        return Err(TimeError("calendar outside modeled FILETIME range"));
+    }
+    let lengths = month_lengths(year);
+    let index = (month - 1) as usize;
+    if !(1..=lengths[index]).contains(&day)
+        || hour >= 24
+        || minute >= 60
+        || second >= 60
+        || millisecond >= 1000
+    {
+        return Err(TimeError("invalid calendar field"));
+    }
+    let days =
+        days_before(year) - DAYS_BEFORE_1601 + lengths[..index].iter().sum::<i64>() + day - 1;
+    let within_day = ((hour * 60 + minute) * 60 + second) * 1000 + millisecond;
+    Ok(((days * MILLISECONDS_PER_DAY + within_day) * TICKS_PER_MILLISECOND) as u64)
+}
+
 /// Matches legacy datetime's proleptic Gregorian range1..9999. The documented
 /// Windows TIME_FIELDS range starts at1601: pre1601 is a legacy extension,
 /// not claimed Windows negative-time parity. Floor, rather than truncating
@@ -83,22 +123,8 @@ pub fn time_fields(ticks: i64) -> Result<TimeFields, TimeError> {
     }
     let year = low;
     let mut day = day_number - days_before(year);
-    let months = [
-        31,
-        28 + i64::from(leap(year)),
-        31,
-        30,
-        31,
-        30,
-        31,
-        31,
-        30,
-        31,
-        30,
-        31,
-    ];
     let mut month = 1;
-    for length in months {
+    for length in month_lengths(year) {
         if day < length {
             break;
         }
@@ -121,6 +147,37 @@ pub fn time_fields(ticks: i64) -> Result<TimeFields, TimeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn win32_calendar_inverse_validates_leap_days_and_ignores_weekday() {
+        assert_eq!(
+            system_time_to_filetime([1601, 1, 7, 1, 0, 0, 0, 0]).unwrap(),
+            0
+        );
+        let leap = [2000, 2, u16::MAX, 29, 23, 59, 59, 999];
+        let ticks = system_time_to_filetime(leap).unwrap();
+        let fields = time_fields(ticks as i64).unwrap();
+        assert_eq!(
+            [
+                fields.year,
+                fields.month,
+                fields.day,
+                fields.hour,
+                fields.minute,
+                fields.second,
+                fields.milliseconds
+            ],
+            [2000, 2, 29, 23, 59, 59, 999]
+        );
+        for invalid in [
+            [1900, 2, 0, 29, 0, 0, 0, 0],
+            [2025, 4, 0, 31, 0, 0, 0, 0],
+            [2025, 1, 0, 1, 24, 0, 0, 0],
+            [2025, 1, 0, 1, 0, 0, 60, 0],
+            [2025, 1, 0, 1, 0, 0, 0, 1000],
+        ] {
+            assert!(system_time_to_filetime(invalid).is_err(), "{invalid:?}");
+        }
+    }
     #[test]
     fn signed_calendar_and_offset_match_pinned_extracted_legacy_functions() {
         let corpus: serde_json::Value =

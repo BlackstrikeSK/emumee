@@ -170,6 +170,14 @@ const WIN32: &[&str] = &[
     "LoadLibraryExA",
     "LoadLibraryExW",
     "FreeLibrary",
+    "GetSystemTime",
+    "GetLocalTime",
+    "GetTimeZoneInformation",
+    "GetDynamicTimeZoneInformation",
+    "CompareFileTime",
+    "FileTimeToSystemTime",
+    "SystemTimeToFileTime",
+    "GetSystemTimes",
 ];
 const NTDLL: &[&str] = &[
     "LdrLoadDll",

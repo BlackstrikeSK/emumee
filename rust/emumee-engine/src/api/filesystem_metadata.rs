@@ -225,13 +225,14 @@ fn path_output(
     Ok(plan.result as u64)
 }
 pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> Result<u64> {
+    let owner = user_processes::pid(engine);
     if let Call::Close = call {
         return match engine
             .get_data_mut()
             .apis
             .file_metadata
             .searches
-            .close(OWNER, args[0])
+            .close(owner, args[0])
         {
             Ok(()) => Ok(1),
             Err(error) => failure(engine, error, 0),
@@ -243,7 +244,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             .apis
             .file_metadata
             .searches
-            .peek_next(OWNER, args[0])
+            .peek_next(owner, args[0])
         {
             Ok(entry) => entry,
             Err(error) => return failure(engine, error, 0),
@@ -261,7 +262,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             .apis
             .file_metadata
             .searches
-            .advance(OWNER, args[0])?;
+            .advance(owner, args[0])?;
         return Ok(1);
     }
     let wide = match call {
@@ -303,13 +304,18 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 Err(error) => failure(engine, error, 0),
             }
         }
-        Call::Remove(_) => match engine.get_data_mut().apis.files.remove_directory(&path) {
-            Ok(()) => {
-                engine.get_data_mut().apis.last_error = 0;
-                Ok(1)
+        Call::Remove(_) => {
+            if user_processes::parked_directory_in_use(engine, &path) {
+                return bad(engine, 5, 0);
             }
-            Err(error) => failure(engine, error, 0),
-        },
+            match engine.get_data_mut().apis.files.remove_directory(&path) {
+                Ok(()) => {
+                    engine.get_data_mut().apis.last_error = 0;
+                    Ok(1)
+                }
+                Err(error) => failure(engine, error, 0),
+            }
+        }
         Call::Attributes(_) => match engine.get_data().apis.files.metadata(&path) {
             Ok(meta) => {
                 engine.get_data_mut().apis.last_error = 0;
@@ -398,12 +404,12 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                     .get_data_mut()
                     .apis
                     .files
-                    .open(&chosen, 0x40000000, 0, 1, OWNER)
+                    .open(&chosen, 0x40000000, 0, 1, owner)
                 {
                     Ok((handle, _)) => handle,
                     Err(error) => return failure(engine, error, 0),
                 };
-                if let Err(error) = engine.get_data_mut().apis.files.close(handle, OWNER) {
+                if let Err(error) = engine.get_data_mut().apis.files.close(handle, owner) {
                     return failure(engine, error, 0);
                 }
             }
@@ -473,7 +479,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .apis
                 .file_metadata
                 .searches
-                .plan_first(OWNER, &path, entries)
+                .plan_first(owner, &path, entries)
             {
                 Ok(plan) => plan,
                 Err(error) => return failure(engine, error, fail_value),

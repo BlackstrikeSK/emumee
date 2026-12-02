@@ -1,5 +1,14 @@
 # Native PE session checkpoint
 
+## Secure strings, scalar CRT and guest path contracts (2026-11-28)
+
+The rebuilt release is qualified under `output/rust-pe-crt-paths-qualification-20261128/`, covering 916 of
+2590 contracts with 1674 open. The 318 added rows cover secure strings, scalar CRT conversions, guest
+paths, working directories, directory enumeration, file cursors, volume queries, guest calendar services, the guest environment, temporary files, configured identity names, UTC conversions, User32 text and SHLWAPI path edits and void ABIs. See
+`../../docs/native-pe/crt-scalar-string-contracts.md` and
+`../../docs/native-pe/vfs-path-contracts.md` and
+`../../docs/native-pe/clock-service-contracts.md`.
+
 ## Registry value, key metadata and CRT string contracts (2026-11-28)
 
 The rebuilt release is qualified under `output/rust-pe-registry-values-20261128/`, covering 598 of

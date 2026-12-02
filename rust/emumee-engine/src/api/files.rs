@@ -2,7 +2,6 @@
 use super::*;
 use anyhow::Context;
 use emumee_core::filesystem::FileError;
-const OWNER: u64 = 1024;
 /// Handle-directed file operations beyond the create/transfer/seek/close core.
 #[derive(Clone, Copy)]
 pub(super) enum Call {
@@ -91,6 +90,7 @@ pub(super) fn path(engine: &Unicorn<Trace>, address: u64, wide: bool) -> Result<
     bail!("Guest path exceeds 32768 characters")
 }
 pub(super) fn create(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) -> Result<u64> {
+    let owner = user_processes::pid(engine);
     let name = path(engine, args[0], wide)?;
     if let Some(value) = console::create(engine, args, &name)? {
         return Ok(value);
@@ -109,7 +109,7 @@ pub(super) fn create(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) -> R
         args[1] as u32,
         args[2] as u32,
         args[4] as u32,
-        OWNER,
+        owner,
     );
     let failure = if engine.get_data().architecture == Architecture::X86 {
         u32::MAX as u64
@@ -125,6 +125,7 @@ pub(super) fn create(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) -> R
     }
 }
 pub(super) fn transfer(engine: &mut Unicorn<Trace>, args: &[u64], write: bool) -> Result<u64> {
+    let owner = user_processes::pid(engine);
     if let Some(value) = console::transfer(engine, args, write)? {
         return Ok(value);
     }
@@ -146,7 +147,7 @@ pub(super) fn transfer(engine: &mut Unicorn<Trace>, args: &[u64], write: bool) -
             .get_data_mut()
             .apis
             .files
-            .write(args[0], OWNER, &data)
+            .write(args[0], owner, &data)
         {
             Ok(written) => {
                 crate::cpu::write(engine, args[3], &(written as u32).to_le_bytes())?;
@@ -162,7 +163,7 @@ pub(super) fn transfer(engine: &mut Unicorn<Trace>, args: &[u64], write: bool) -
             .get_data_mut()
             .apis
             .files
-            .read(args[0], OWNER, count as usize)
+            .read(args[0], owner, count as usize)
         {
             Ok(data) => {
                 if !data.is_empty() {
@@ -176,6 +177,7 @@ pub(super) fn transfer(engine: &mut Unicorn<Trace>, args: &[u64], write: bool) -
     }
 }
 pub(super) fn seek(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
+    let owner = user_processes::pid(engine);
     let offset = if args[2] == 0 {
         args[1] as u32 as i32 as i64
     } else {
@@ -189,7 +191,7 @@ pub(super) fn seek(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
         .get_data_mut()
         .apis
         .files
-        .seek(args[0], OWNER, offset, args[3] as u32)
+        .seek(args[0], owner, offset, args[3] as u32)
     {
         Ok(position) => {
             if args[2] != 0 {
@@ -202,10 +204,11 @@ pub(super) fn seek(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
     }
 }
 pub(super) fn size(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
+    let owner = user_processes::pid(engine);
     if !valid_output(engine, args[1], 8) {
         return Ok(0);
     }
-    match engine.get_data().apis.files.size(args[0], OWNER) {
+    match engine.get_data().apis.files.size(args[0], owner) {
         Ok(size) => {
             crate::cpu::write(engine, args[1], &size.to_le_bytes())?;
             Ok(1)
@@ -214,6 +217,7 @@ pub(super) fn size(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
     }
 }
 pub(super) fn close(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
+    let owner = user_processes::pid(engine);
     if let Some(result) = user_processes::close(engine, args[0]) {
         return Ok(result);
     }
@@ -234,7 +238,7 @@ pub(super) fn close(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
     if let Some(value) = console::close(engine, args[0])? {
         return Ok(value);
     }
-    match engine.get_data_mut().apis.files.close(args[0], OWNER) {
+    match engine.get_data_mut().apis.files.close(args[0], owner) {
         Ok(()) => Ok(1),
         Err(error) => fail(engine, error, 0),
     }
@@ -244,11 +248,12 @@ fn legacy_failure() -> u64 {
     u32::MAX as u64
 }
 pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> Result<u64> {
+    let owner = user_processes::pid(engine);
     match call {
         Call::Size => {
             // The modeled file bound is far below 4 GiB, so the high output is
             // always zero when the caller asks for it.
-            match engine.get_data().apis.files.size(args[0], OWNER) {
+            match engine.get_data().apis.files.size(args[0], owner) {
                 Ok(size) => {
                     if args[1] != 0 {
                         if !valid_output(engine, args[1], 4) {
@@ -280,7 +285,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .get_data_mut()
                 .apis
                 .files
-                .seek(args[0], OWNER, distance, method)
+                .seek(args[0], owner, distance, method)
             {
                 Ok(position) => {
                     if output != 0 {
@@ -296,7 +301,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             .get_data_mut()
             .apis
             .files
-            .set_end_of_file(args[0], OWNER)
+            .set_end_of_file(args[0], owner)
         {
             Ok(_) => {
                 engine.get_data_mut().apis.last_error = 0;
@@ -323,7 +328,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                     .get_data_mut()
                     .apis
                     .files
-                    .set_handle_times(args[0], OWNER, requested)
+                    .set_handle_times(args[0], owner, requested)
                 {
                     Ok(()) => {
                         engine.get_data_mut().apis.last_error = 0;
@@ -332,7 +337,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                     Err(error) => fail(engine, error, 0),
                 }
             } else {
-                let times = match engine.get_data().apis.files.handle_times(args[0], OWNER) {
+                let times = match engine.get_data().apis.files.handle_times(args[0], owner) {
                     Ok(times) => times,
                     Err(error) => return fail(engine, error, 0),
                 };
@@ -355,7 +360,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .get_data()
                 .apis
                 .files
-                .handle_information(args[0], OWNER)
+                .handle_information(args[0], owner)
             {
                 Ok(information) => information,
                 Err(error) => return fail(engine, error, 0),
@@ -382,7 +387,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
         Call::Flush => {
             // Guest file bytes live in the owned virtual filesystem, so there
             // is no write-behind cache to flush; the handle is still checked.
-            match engine.get_data().apis.files.size(args[0], OWNER) {
+            match engine.get_data().apis.files.size(args[0], owner) {
                 Ok(_) => {
                     engine.get_data_mut().apis.last_error = 0;
                     Ok(1)
@@ -410,7 +415,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .get_data_mut()
                 .apis
                 .files
-                .open(&name, access, 0, 3, OWNER)
+                .open(&name, access, 0, 3, owner)
             {
                 Ok((handle, last)) => {
                     engine.get_data_mut().apis.last_error = last;
@@ -419,7 +424,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 Err(error) => fail(engine, error, legacy_failure()),
             }
         }
-        Call::LegacyClose => match engine.get_data_mut().apis.files.close(args[0], OWNER) {
+        Call::LegacyClose => match engine.get_data_mut().apis.files.close(args[0], owner) {
             // _lclose answers zero on success, unlike CloseHandle.
             Ok(()) => Ok(0),
             Err(error) => fail(engine, error, legacy_failure()),
@@ -430,7 +435,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .get_data_mut()
                 .apis
                 .files
-                .seek(args[0], OWNER, offset, args[2] as u32)
+                .seek(args[0], owner, offset, args[2] as u32)
             {
                 Ok(position) => Ok(position as u32 as u64),
                 Err(error) => fail(engine, error, legacy_failure()),

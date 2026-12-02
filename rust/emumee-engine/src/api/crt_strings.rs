@@ -3,19 +3,18 @@
 //! pointer conversion, and every scan and write is bounded.
 use super::*;
 use anyhow::Context;
+use emumee_core::codepage::{map_case_ansi_byte as fold_ansi_byte, map_case_unit as fold};
 use emumee_core::virtual_memory as vm;
 
 /// Characters scanned or produced by one call, as the frozen CRT extension bounds it.
 const MAX_CHARS: u64 = 8192;
 /// Bytes one secure copy may produce.
 const MAX_OUTPUT: u64 = 65536;
+/// The frozen bulk-memory hook accepts this much input in bounded chunks.
+const MAX_FOLDED_BYTES: u64 = 32 * 1024 * 1024;
 const EINVAL: u64 = 22;
 const ERANGE: u64 = 34;
 const STRUNCATE: u64 = 80;
-/// The one locale this profile models beside "C", matching the frozen CRT
-/// extension's default persona locale and the 1252 ANSI code page already
-/// reported by GetACP.
-const PERSONA_LOCALE: &str = "en-US";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Call {
@@ -29,7 +28,7 @@ pub(super) enum Call {
     FoldCompare { wide: bool, bounded: bool },
     FoldInPlace { wide: bool, upper: bool },
     FoldUnit { wide: bool, upper: bool },
-    Digit,
+    Digit { wide: bool },
     Integer,
     Radix { wide: bool, signed: bool },
     WideToBytes,
@@ -183,7 +182,13 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T)> {
             1,
             T::U32,
         ),
-        "isdigit" | "iswdigit" => (Call::Digit, 1, T::U32),
+        "isdigit" | "iswdigit" => (
+            Call::Digit {
+                wide: name == "iswdigit",
+            },
+            1,
+            T::U32,
+        ),
         "atoi" => (Call::Integer, 1, T::U32),
         "_itoa" | "_ltoa" => (
             Call::Radix {
@@ -225,8 +230,8 @@ pub(super) struct State {
     tokens: std::collections::BTreeMap<u64, u64>,
     /// Locale name per LC_* category, index one through five.
     categories: [Option<String>; 6],
-    /// Owned storage for the string setlocale hands back.
-    locale_storage: Option<(u64, u64)>,
+    /// Separate owned narrow and wide buffers, shared by categories.
+    locale_storage: [Option<(u64, u64)>; 2],
 }
 fn width(wide: bool) -> u64 {
     if wide { 2 } else { 1 }
@@ -272,21 +277,145 @@ fn put(engine: &mut Unicorn<Trace>, at: u64, bytes: &[u8]) -> Result<()> {
     require(engine, at, bytes.len() as u64, P::WRITE)?;
     crate::cpu::write(engine, at, bytes)
 }
-/// Case folding for the modeled locale: invariant ASCII plus the Latin-1 and
-/// BMP mappings a single code unit can represent. Nothing changes width.
-fn fold(unit: u16, upper: bool) -> u16 {
-    let Some(character) = char::from_u32(u32::from(unit)) else {
-        return unit;
-    };
-    let mut mapped: Box<dyn Iterator<Item = char>> = if upper {
-        Box::new(character.to_uppercase())
-    } else {
-        Box::new(character.to_lowercase())
-    };
-    match (mapped.next(), mapped.next()) {
-        (Some(single), None) => u32::from(single).try_into().unwrap_or(unit),
-        _ => unit,
+fn narrow_prefix(engine: &Unicorn<Trace>, at: u64, limit: u64) -> Result<Vec<u8>> {
+    let mut prefix = Vec::new();
+    for offset in 0..limit {
+        let address = at
+            .checked_add(offset)
+            .context("CRT string pointer overflow")?;
+        let unit = byte(engine, address)?;
+        if unit == 0 {
+            break;
+        }
+        prefix.push(unit);
     }
+    Ok(prefix)
+}
+
+fn truncate_count(architecture: Architecture) -> u64 {
+    match architecture {
+        Architecture::X86 => u64::from(u32::MAX),
+        Architecture::X64 => u64::MAX,
+    }
+}
+
+fn secure_narrow_string(engine: &mut Unicorn<Trace>, args: &[u64], append: bool) -> u64 {
+    let (destination, capacity, source, count) = (args[0], args[1], args[2], args[3]);
+    let (invalid, inaccessible) = if append {
+        (
+            "strncat_s: invalid guest string arguments",
+            "strncat_s: inaccessible guest string",
+        )
+    } else {
+        (
+            "strncpy_s: invalid guest string arguments",
+            "strncpy_s: inaccessible guest string",
+        )
+    };
+    if destination == 0 || source == 0 || !(1..=MAX_OUTPUT).contains(&capacity) {
+        return winstrings::unsupported(engine, invalid, EINVAL);
+    }
+    let truncate = count == truncate_count(engine.get_data().architecture);
+    let outcome = (|| -> Result<u64> {
+        require(engine, destination, capacity, P::WRITE)?;
+        let offset = if append {
+            let length = narrow_prefix(engine, destination, capacity)?.len() as u64;
+            if length == capacity {
+                return Ok(winstrings::unsupported(engine, invalid, EINVAL));
+            }
+            length
+        } else {
+            0
+        };
+        let room = capacity - offset - 1;
+        let limit = if truncate {
+            room + 1
+        } else {
+            count.min(room + 1)
+        };
+        let mut output = narrow_prefix(engine, source, limit)?;
+        let shortened = output.len() as u64 > room;
+        if shortened && !truncate {
+            put(engine, destination, &[0])?;
+            return Ok(ERANGE);
+        }
+        output.truncate(room as usize);
+        output.push(0);
+        put(engine, destination + offset, &output)?;
+        Ok(if shortened { STRUNCATE } else { 0 })
+    })();
+    outcome.unwrap_or_else(|_| winstrings::unsupported(engine, inaccessible, EINVAL))
+}
+
+fn secure_bytes_to_wide(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
+    let (count_out, destination, capacity, source, count) =
+        (args[0], args[1], args[2], args[3], args[4]);
+    let architecture = engine.get_data().architecture;
+    let truncate = count == truncate_count(architecture);
+    let query = destination == 0;
+    let (status, image, converted_count) = if source == 0 || query != (capacity == 0) {
+        (EINVAL, None, 0)
+    } else {
+        let requested = if query {
+            MAX_CHARS + 1
+        } else if truncate {
+            capacity
+        } else {
+            count.min(capacity)
+        };
+        let prefix = narrow_prefix(engine, source, requested.min(MAX_CHARS + 1))?;
+        ensure!(
+            prefix.len() as u64 <= MAX_CHARS,
+            "CRT conversion exceeds the configured character bound"
+        );
+        ensure!(
+            prefix.is_ascii(),
+            "CRT narrow conversion outside invariant ASCII is not modeled"
+        );
+        if query {
+            (0, None, prefix.len() as u64 + 1)
+        } else if prefix.len() as u64 == capacity && !truncate {
+            (ERANGE, Some(vec![0, 0]), 0)
+        } else {
+            let kept = (prefix.len() as u64).min(capacity - 1) as usize;
+            let mut image = Vec::with_capacity(2 * (kept + 1));
+            for value in &prefix[..kept] {
+                image.extend([*value, 0]);
+            }
+            image.extend([0, 0]);
+            let status = if kept < prefix.len() { STRUNCATE } else { 0 };
+            (status, Some(image), kept as u64 + 1)
+        }
+    };
+
+    let count_bytes = architecture.width();
+    if count_out != 0 {
+        require(engine, count_out, count_bytes as u64, P::WRITE)?;
+    }
+    if let Some(bytes) = &image {
+        require(engine, destination, bytes.len() as u64, P::WRITE)?;
+        if count_out != 0 {
+            let count_end = count_out
+                .checked_add(count_bytes as u64)
+                .context("CRT count range overflow")?;
+            let destination_end = destination
+                .checked_add(bytes.len() as u64)
+                .context("CRT conversion range overflow")?;
+            ensure!(
+                count_out >= destination_end || destination >= count_end,
+                "CRT conversion count and destination overlap"
+            );
+        }
+        crate::cpu::write(engine, destination, bytes)?;
+    }
+    if count_out != 0 {
+        crate::cpu::write(
+            engine,
+            count_out,
+            &converted_count.to_le_bytes()[..count_bytes],
+        )?;
+    }
+    Ok(status)
 }
 fn ordering(left: &[u16], right: &[u16]) -> u64 {
     for index in 0..left.len().max(right.len()) {
@@ -330,11 +459,9 @@ fn radix_text(value: u64, radix: u64, signed: bool) -> Option<Vec<u16>> {
 /// strings. No host date, timezone or DST rule is consulted.
 fn clock_text(engine: &Unicorn<Trace>, time: bool) -> Result<Vec<u8>> {
     let clock = &engine.get_data().clock;
-    let local = emumee_core::kernel_time::local_time(
-        clock.utc_filetime as i64,
-        clock.utc_offset_minutes,
-    )
-    .map_err(anyhow::Error::msg)?;
+    let local =
+        emumee_core::kernel_time::local_time(clock.utc_filetime as i64, clock.utc_offset_minutes)
+            .map_err(anyhow::Error::msg)?;
     let fields = emumee_core::kernel_time::time_fields(local).map_err(anyhow::Error::msg)?;
     let text = if time {
         format!(
@@ -370,51 +497,20 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             );
             let at = args[0] + destination.len() as u64 * step;
             destination.extend(source.iter().copied());
-            put(engine, at, &encode(&destination[destination.len() - source.len()..], wide))?;
+            put(
+                engine,
+                at,
+                &encode(&destination[destination.len() - source.len()..], wide),
+            )?;
             Ok(args[0])
         }
-        // strncat_s: EINVAL for unusable arguments, ERANGE when the result does
-        // not fit, STRUNCATE when _TRUNCATE shortened it.
-        Call::ConcatSecure => {
-            let truncate = args[3] == u64::MAX || args[3] == u64::from(u32::MAX);
-            if args[0] == 0 || args[2] == 0 || args[1] == 0 || args[1] > MAX_OUTPUT {
-                return Ok(EINVAL);
-            }
-            let destination = units(engine, args[0], false, args[1])?;
-            let room = args[1] - destination.len() as u64 - 1;
-            let wanted = if truncate { room } else { args[3] };
-            let source = units(engine, args[2], false, wanted.min(MAX_CHARS))?;
-            if !truncate && source.len() as u64 > room {
-                put(engine, args[0], &[0])?;
-                return Ok(ERANGE);
-            }
-            let at = args[0] + destination.len() as u64;
-            put(engine, at, &encode(&source, false))?;
-            let complete = units(engine, args[2], false, MAX_CHARS)?;
-            Ok(if truncate && complete.len() > source.len() {
-                STRUNCATE
-            } else {
-                0
-            })
-        }
-        Call::CopySecure => {
-            let truncate = args[3] == u64::MAX || args[3] == u64::from(u32::MAX);
-            if args[0] == 0 || args[2] == 0 || args[1] == 0 || args[1] > MAX_OUTPUT {
-                return Ok(EINVAL);
-            }
-            let limit = if truncate { args[1] - 1 } else { args[3].min(args[1]) };
-            let source = units(engine, args[2], false, limit.min(MAX_CHARS))?;
-            if !truncate && source.len() as u64 == args[1] {
-                put(engine, args[0], &[0])?;
-                return Ok(ERANGE);
-            }
-            put(engine, args[0], &encode(&source, false))?;
-            let complete = units(engine, args[2], false, MAX_CHARS)?;
-            Ok(if truncate && complete.len() > source.len() {
-                STRUNCATE
-            } else {
-                0
-            })
+        Call::ConcatSecure | Call::CopySecure => {
+            // Classify inaccessible buffers before publishing any output.
+            Ok(secure_narrow_string(
+                engine,
+                args,
+                call == Call::ConcatSecure,
+            ))
         }
         Call::Span { wide, inside } => {
             let set = units(engine, args[1], wide, MAX_CHARS)?;
@@ -439,7 +535,13 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
         // Legacy two-argument wcstok keeps its continuation per guest thread and
         // overwrites each delimiter it consumes.
         Call::Token => {
-            ensure!(args[1] != 0, "wcstok delimiter pointer is null");
+            if args[1] == 0 {
+                return Ok(winstrings::unsupported(
+                    engine,
+                    "wcstok: invalid tokenizer state or delimiter",
+                    0,
+                ));
+            }
             let thread = crate::threads::thread_address(engine);
             let start = if args[0] != 0 {
                 args[0]
@@ -456,64 +558,75 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             if start == 0 {
                 return Ok(0);
             }
-            let separators = units(engine, args[1], true, MAX_CHARS)?;
-            let text = units(engine, start, true, MAX_CHARS)?;
-            let Some(first) = text
-                .iter()
-                .position(|unit| !separators.contains(unit))
-                .map(|at| at as u64)
-            else {
-                engine
-                    .get_data_mut()
-                    .apis
-                    .crt_strings
-                    .tokens
-                    .insert(thread, 0);
-                return Ok(0);
-            };
-            let token = start + first * 2;
-            match text
-                .iter()
-                .skip(first as usize)
-                .position(|unit| separators.contains(unit))
-            {
-                Some(offset) => {
-                    let end = token + offset as u64 * 2;
-                    put(engine, end, &[0, 0])?;
-                    engine
-                        .get_data_mut()
-                        .apis
-                        .crt_strings
-                        .tokens
-                        .insert(thread, end + 2);
+            let outcome = (|| -> Result<(u64, u64)> {
+                let separators = units(engine, args[1], true, MAX_CHARS + 1)?;
+                let mut token = None;
+                for index in 0..MAX_CHARS {
+                    let address = start
+                        .checked_add(index * 2)
+                        .context("wcstok pointer overflow")?;
+                    let bytes = read(engine, address, 2)?;
+                    let unit = u16::from_le_bytes([bytes[0], bytes[1]]);
+                    if unit == 0 {
+                        return Ok((token.unwrap_or(0), 0));
+                    }
+                    if separators.contains(&unit) {
+                        if let Some(token) = token {
+                            let next = address.checked_add(2).context("wcstok cursor overflow")?;
+                            put(engine, address, &[0, 0])?;
+                            return Ok((token, next));
+                        }
+                    } else {
+                        token.get_or_insert(address);
+                    }
                 }
-                None => {
-                    engine
-                        .get_data_mut()
-                        .apis
-                        .crt_strings
-                        .tokens
-                        .insert(thread, 0);
+                bail!("wcstok exceeds the character bound")
+            })();
+            let tokens = &mut engine.get_data_mut().apis.crt_strings.tokens;
+            match outcome {
+                Ok((token, next)) => {
+                    if next == 0 {
+                        tokens.remove(&thread);
+                    } else {
+                        tokens.insert(thread, next);
+                    }
+                    Ok(token)
+                }
+                Err(_) => {
+                    tokens.remove(&thread);
+                    Ok(winstrings::unsupported(
+                        engine,
+                        "wcstok: inaccessible or unterminated guest string",
+                        0,
+                    ))
                 }
             }
-            Ok(token)
         }
         // The legacy CRT compares exactly the requested byte count, NULs
         // included, folding invariant ASCII only.
         Call::MemoryFold => {
             ensure!(
-                args[2] <= MAX_OUTPUT,
+                args[2] <= MAX_FOLDED_BYTES,
                 "CRT folded comparison exceeds the transfer bound"
             );
             if args[2] == 0 {
                 return Ok(0);
             }
-            let left = read(engine, args[0], args[2])?;
-            let right = read(engine, args[1], args[2])?;
-            for (a, b) in left.iter().zip(right.iter()) {
-                let (a, b) = (a.to_ascii_lowercase(), b.to_ascii_lowercase());
-                if a != b {
-                    return Ok((i64::from(a) - i64::from(b)) as i32 as u32 as u64);
+            for address in &args[..2] {
+                ensure!(
+                    *address != 0 && address.checked_add(args[2]).is_some(),
+                    "CRT folded comparison has an invalid guest range"
+                );
+            }
+            for offset in (0..args[2]).step_by(MAX_OUTPUT as usize) {
+                let count = (args[2] - offset).min(MAX_OUTPUT);
+                let left = read(engine, args[0] + offset, count)?;
+                let right = read(engine, args[1] + offset, count)?;
+                for (a, b) in left.iter().zip(right.iter()) {
+                    let (a, b) = (a.to_ascii_lowercase(), b.to_ascii_lowercase());
+                    if a != b {
+                        return Ok((i32::from(a) - i32::from(b)) as u32 as u64);
+                    }
                 }
             }
             Ok(0)
@@ -529,17 +642,28 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
         }
         Call::FoldInPlace { wide, upper } => {
             let source = units(engine, args[0], wide, MAX_CHARS)?;
-            let mapped: Vec<u16> = source.iter().map(|unit| fold(*unit, upper)).collect();
+            let mapped: Vec<u16> = if wide {
+                source.into_iter().map(|unit| fold(unit, upper)).collect()
+            } else {
+                source
+                    .into_iter()
+                    .map(|unit| u16::from(fold_ansi_byte(unit as u8, upper)))
+                    .collect()
+            };
             // The terminator already present stays; only the units change.
             let bytes = encode(&mapped, wide);
-            put(engine, args[0], &bytes[..bytes.len() - width(wide) as usize])?;
+            put(
+                engine,
+                args[0],
+                &bytes[..bytes.len() - width(wide) as usize],
+            )?;
             Ok(args[0])
         }
         Call::FoldUnit { wide, upper } => {
             let value = if wide {
                 args[0] & 0xffff
             } else {
-                args[0] & 0xff
+                u64::from(args[0] as u32)
             };
             if !wide && value > 0x7f {
                 // Outside invariant ASCII the narrow classification depends on a
@@ -548,11 +672,18 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             }
             Ok(u64::from(fold(value as u16, upper)))
         }
-        Call::Digit => Ok(u64::from((0x30..=0x39).contains(&(args[0] & 0xffff)))),
+        Call::Digit { wide } => {
+            let value = if wide {
+                args[0] as u16 as u32
+            } else {
+                args[0] as u32
+            };
+            Ok(u64::from((0x30..=0x39).contains(&value)))
+        }
         Call::Integer => {
             let text = units(engine, args[0], false, MAX_CHARS)?;
             let mut index = 0;
-            while index < text.len() && (text[index] as u8).is_ascii_whitespace() {
+            while matches!(text.get(index), Some(0x09..=0x0d | 0x20)) {
                 index += 1;
             }
             let negative = text.get(index) == Some(&u16::from(b'-'));
@@ -579,55 +710,26 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             Ok(args[1])
         }
         Call::WideToBytes => {
-            let source = units(engine, args[1], true, args[2].min(MAX_CHARS))?;
+            let query = args[0] == 0;
+            let limit = if query { MAX_CHARS + 1 } else { args[2] };
+            if limit == 0 {
+                return Ok(0);
+            }
+            let source = units(engine, args[1], true, limit)?;
             ensure!(
                 source.iter().all(|unit| *unit <= 0x7f),
                 "CRT wide conversion outside invariant ASCII is not modeled"
             );
-            if args[0] != 0 {
-                put(engine, args[0], &encode(&source, false))?;
+            if !query {
+                let mut bytes = encode(&source, false);
+                if source.len() as u64 == limit {
+                    bytes.pop();
+                }
+                put(engine, args[0], &bytes)?;
             }
             Ok(source.len() as u64)
         }
-        Call::BytesToWideSecure => {
-            if args[0] != 0 {
-                put(engine, args[0], &0u32.to_le_bytes())?;
-            }
-            let truncate = args[4] == u64::MAX || args[4] == u64::from(u32::MAX);
-            if args[3] == 0 || (args[2] > 0 && args[1] == 0) || (args[2] == 0 && args[1] != 0) {
-                return Ok(EINVAL);
-            }
-            let source = units(engine, args[3], false, MAX_CHARS)?;
-            ensure!(
-                source.iter().all(|unit| *unit <= 0x7f),
-                "CRT narrow conversion outside invariant ASCII is not modeled"
-            );
-            let needed = source.len() as u64 + 1;
-            if args[1] == 0 {
-                if args[0] != 0 {
-                    put(engine, args[0], &(needed as u32).to_le_bytes())?;
-                }
-                return Ok(0);
-            }
-            let kept = if truncate {
-                needed.min(args[2]) - 1
-            } else {
-                if needed > args[2] {
-                    put(engine, args[1], &[0, 0])?;
-                    return Ok(ERANGE);
-                }
-                source.len() as u64
-            };
-            put(engine, args[1], &encode(&source[..kept as usize], true))?;
-            if args[0] != 0 {
-                put(engine, args[0], &((kept + 1) as u32).to_le_bytes())?;
-            }
-            Ok(if truncate && kept < source.len() as u64 {
-                STRUNCATE
-            } else {
-                0
-            })
-        }
+        Call::BytesToWideSecure => secure_bytes_to_wide(engine, args),
         Call::ByteToWide => {
             if args[1] == 0 {
                 return Ok(0);
@@ -635,13 +737,20 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             if args[2] == 0 {
                 return Ok(u64::from(u32::MAX));
             }
-            let value = read(engine, args[1], 1)?[0];
-            ensure!(
-                value <= 0x7f,
-                "CRT narrow conversion outside invariant ASCII is not modeled"
-            );
-            if args[0] != 0 {
-                put(engine, args[0], &[value, 0])?;
+            let failed = u64::from(u32::MAX);
+            let inaccessible = "mbtowc: inaccessible guest buffer";
+            let Ok(value) = byte(engine, args[1]) else {
+                return Ok(winstrings::unsupported(engine, inaccessible, failed));
+            };
+            if !value.is_ascii() {
+                return Ok(winstrings::unsupported(
+                    engine,
+                    "mbtowc: non-ASCII CRT locale conversion",
+                    failed,
+                ));
+            }
+            if args[0] != 0 && put(engine, args[0], &[value, 0]).is_err() {
+                return Ok(winstrings::unsupported(engine, inaccessible, failed));
             }
             Ok(u64::from(value != 0))
         }
@@ -656,58 +765,57 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
         // Only the C locale and the persona's own locale exist here. Categories
         // are process state; the returned string is emulator-owned storage.
         Call::Locale(wide) => {
-            ensure!(args[0] < 6, "CRT locale category is outside bounds");
-            let persona = PERSONA_LOCALE.to_string();
+            let category = args[0] as u32 as usize;
+            ensure!(category < 6, "CRT locale category is outside bounds");
+            let apis = &engine.get_data().apis;
+            let persona = apis.persona.model.locale().to_owned();
+            let mut categories = apis.crt_strings.categories.clone();
             if args[1] != 0 {
-                let requested = units(engine, args[1], wide, MAX_CHARS)?;
-                let requested: String = requested
-                    .iter()
-                    .filter_map(|unit| char::from_u32(u32::from(*unit)))
-                    .collect();
-                let selected = if requested.is_empty() || requested.starts_with('.') {
-                    persona.clone()
-                } else {
-                    requested
+                let requested = String::from_utf16(&units(engine, args[1], wide, MAX_CHARS)?)?;
+                let selected = match requested.as_str() {
+                    "" | ".ACP" | ".OCP" | ".437" => persona.clone(),
+                    _ => requested,
                 };
                 ensure!(
                     selected == "C" || selected == persona,
                     "CRT locale {selected} is not modeled"
                 );
-                let state = &mut engine.get_data_mut().apis.crt_strings;
-                if args[0] == 0 {
-                    for category in 1..6 {
-                        state.categories[category] = Some(selected.clone());
-                    }
+                if category == 0 {
+                    categories[1..].fill(Some(selected));
                 } else {
-                    state.categories[args[0] as usize] = Some(selected);
+                    categories[category] = Some(selected);
                 }
             }
-            let state = &engine.get_data().apis.crt_strings;
-            let names: Vec<String> = (1..6)
-                .map(|index| {
-                    state.categories[index]
-                        .clone()
-                        .unwrap_or_else(|| "C".into())
-                })
+            let names: Vec<&str> = categories[1..]
+                .iter()
+                .map(|name| name.as_deref().unwrap_or("C"))
                 .collect();
-            let text = if args[0] != 0 {
-                names[args[0] as usize - 1].clone()
+            let text = if category != 0 {
+                names[category - 1].to_owned()
             } else if names.iter().all(|name| *name == names[0]) {
-                names[0].clone()
+                names[0].to_owned()
             } else {
-                ["LC_COLLATE", "LC_CTYPE", "LC_MONETARY", "LC_NUMERIC", "LC_TIME"]
-                    .iter()
-                    .zip(names.iter())
-                    .map(|(category, name)| format!("{category}={name}"))
-                    .collect::<Vec<_>>()
-                    .join(";")
+                [
+                    "LC_COLLATE",
+                    "LC_CTYPE",
+                    "LC_MONETARY",
+                    "LC_NUMERIC",
+                    "LC_TIME",
+                ]
+                .iter()
+                .zip(names.iter())
+                .map(|(category, name)| format!("{category}={name}"))
+                .collect::<Vec<_>>()
+                .join(";")
             };
-            let encoded = encode(
-                &text.encode_utf16().collect::<Vec<_>>(),
-                wide,
+            ensure!(
+                wide || text.is_ascii(),
+                "Non-ASCII CRT locale is not modeled"
             );
+            let encoded = encode(&text.encode_utf16().collect::<Vec<_>>(), wide);
             let size = encoded.len() as u64;
-            let address = match engine.get_data().apis.crt_strings.locale_storage {
+            let slot = usize::from(wide);
+            let address = match engine.get_data().apis.crt_strings.locale_storage[slot] {
                 Some((address, capacity)) if capacity >= size => address,
                 _ => {
                     let state = &engine.get_data().apis;
@@ -721,12 +829,13 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                     let Ok(plan) = plan else { return Ok(0) };
                     let address = plan.result;
                     allocation::apply(engine, plan)?;
-                    engine.get_data_mut().apis.crt_strings.locale_storage =
+                    engine.get_data_mut().apis.crt_strings.locale_storage[slot] =
                         Some((address, size.max(512)));
                     address
                 }
             };
             crate::cpu::write(engine, address, &encoded)?;
+            engine.get_data_mut().apis.crt_strings.categories = categories;
             Ok(address)
         }
     }

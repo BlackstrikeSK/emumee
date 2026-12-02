@@ -277,7 +277,18 @@ fn shared(source: &mut Trace, destination: &mut Trace) {
     destination.apis.events = std::mem::take(&mut source.apis.events);
     // Registry data belongs to the run; the registry itself checks the owner of each handle.
     std::mem::swap(&mut destination.apis.registry, &mut source.apis.registry);
+    source.apis.files.swap_storage(&mut destination.apis.files);
     destination.apis.captures = std::mem::take(&mut source.apis.captures);
+}
+
+pub(super) fn parked_directory_in_use(engine: &Unicorn<Trace>, path: &str) -> bool {
+    let Ok(target) = engine.get_data().apis.files.path(path) else {
+        return false;
+    };
+    engine.get_data().processes.parked.values().any(|snapshot| {
+        let view = &snapshot.trace.apis.files;
+        view.path(view.current_directory()).is_ok_and(|directory| directory == target)
+    })
 }
 fn exchange(engine: &mut Unicorn<Trace>, mut destination: Snapshot) -> Result<Snapshot> {
     user_bootstrap::before_instruction(engine)?;
@@ -594,9 +605,14 @@ fn finish(
         .or_else(|| engine.get_data().apis.fault.clone())
         .or_else(|| engine.get_data().cpu.fault.clone());
     if id != ROOT {
-        let files = std::mem::take(&mut engine.get_data_mut().apis.files);
-        for (path, data) in files.into_files() {
-            if engine.get_data().machine.capture_file(&path, &data) {
+        let paths = engine.get_data_mut().apis.files.take_modified_paths(id);
+        for path in paths {
+            let trace = engine.get_data();
+            if let Some(data) = trace.apis.files.contents(&path)? {
+                if !trace.machine.capture_file(&path, data) {
+                    continue;
+                }
+                let data = data.to_vec();
                 engine.get_data_mut().apis.captures.add(
                     data,
                     emumee_core::artifacts::ArtifactKind::GuestFile,
@@ -619,6 +635,7 @@ fn finish(
         let trace = engine.get_data_mut();
         trace.processes.handles.retain(|(owner, _), _| *owner != id);
         trace.apis.registry.cleanup_process(id);
+        trace.apis.files.cleanup_process(id);
     }
     let record = engine
         .get_data_mut()

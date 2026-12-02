@@ -196,19 +196,30 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             let volume = engine.get_data().apis.persona.model.volume().clone();
             let serial = volume.serial();
             for (at, size) in [(args[3], 4u64), (args[4], 4), (args[5], 4)] {
-                if at != 0 && !engine.get_data().apis.memory.allows(at, size, P::WRITE) {
+                if at != 0 && require(engine, at, size, P::WRITE).is_err() {
                     return bad(engine, 998, 0);
                 }
             }
-            if args[1] != 0
-                && !put_text(engine, args[1], capacity(args[2]), &volume.label, wide)?
-            {
-                return bad(engine, 122, 0);
+            let width = if wide { 2 } else { 1 };
+            let text = [
+                (args[1], capacity(args[2]), encoded(&volume.label, wide)),
+                (args[6], capacity(args[7]), encoded(&volume.filesystem, wide)),
+            ];
+            for (at, capacity, bytes) in &text {
+                if *at == 0 {
+                    continue;
+                }
+                if (bytes.len() / width) as u64 > *capacity {
+                    return bad(engine, 122, 0);
+                }
+                if require(engine, *at, bytes.len() as u64, P::WRITE).is_err() {
+                    return bad(engine, 998, 0);
+                }
             }
-            if args[6] != 0
-                && !put_text(engine, args[6], capacity(args[7]), &volume.filesystem, wide)?
-            {
-                return bad(engine, 122, 0);
+            for (at, _, bytes) in text {
+                if at != 0 {
+                    crate::cpu::write(engine, at, &bytes)?;
+                }
             }
             for (at, value) in [
                 (args[3], serial),
@@ -228,7 +239,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 return bad(engine, 87, 0);
             };
             // The documented contract requires a trailing backslash.
-            if !path.ends_with('\\') || !root(Some(&path)) {
+            if args[1] == 0 || !path.ends_with('\\') || !root(Some(&path)) {
                 return bad(engine, 87, 0);
             }
             let name = volume_name(engine);
@@ -249,18 +260,21 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             let width = if wide { 2u64 } else { 1 };
             // A multi-string: one mount path, then the list terminator.
             let units = ROOT.chars().count() as u64 + 2;
+            let fits = args[1] != 0 && capacity(args[2]) >= units;
+            if args[3] != 0 && require(engine, args[3], 4, P::WRITE).is_err() {
+                return bad(engine, 998, 0);
+            }
+            if fits && require(engine, args[1], units * width, P::WRITE).is_err() {
+                return bad(engine, 998, 0);
+            }
             if args[3] != 0 {
-                if !engine.get_data().apis.memory.allows(args[3], 4, P::WRITE) {
-                    return bad(engine, 998, 0);
-                }
                 crate::cpu::write(engine, args[3], &(units as u32).to_le_bytes())?;
             }
-            if args[1] == 0 || capacity(args[2]) < units {
+            if !fits {
                 return bad(engine, 234, 0);
             }
             let mut bytes = encoded(ROOT, wide);
             bytes.extend(std::iter::repeat_n(0, width as usize));
-            require(engine, args[1], bytes.len() as u64, P::WRITE)?;
             crate::cpu::write(engine, args[1], &bytes)?;
             engine.get_data_mut().apis.last_error = 0;
             Ok(1)

@@ -163,6 +163,7 @@ fn backing(engine: &mut Unicorn<Trace>, kind: BackingKind) -> Result<u64> {
     }
 }
 pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> Result<u64> {
+    let file_owner = user_processes::pid(engine);
     Ok(match call {
         Call::LegacyIob => backing(engine, BackingKind::LegacyIob)?,
         Call::UcrtIob => {
@@ -258,7 +259,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 mode.access,
                 3,
                 mode.disposition,
-                OWNER,
+                file_owner,
             );
             let (handle, last) = match opened {
                 Ok(value) => value,
@@ -273,7 +274,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                     .get_data_mut()
                     .apis
                     .files
-                    .seek(handle, OWNER, 0, 2)?;
+                    .seek(handle, file_owner, 0, 2)?;
             }
             let address = backing(engine, BackingKind::Stream(number))?;
             let image = engine
@@ -313,7 +314,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .get_data_mut()
                 .apis
                 .files
-                .close(record.handle, OWNER)?;
+                .close(record.handle, file_owner)?;
             // The FILE page stays mapped: retiring guest memory here would
             // invalidate a pointer the guest may still hold.
             0
@@ -334,7 +335,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             require(engine, args[0], total, P::WRITE)?;
             let bytes = engine.get_data_mut().apis.files.read(
                 record.handle,
-                OWNER,
+                file_owner,
                 total as usize,
             )?;
             if !bytes.is_empty() {
@@ -351,7 +352,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .get_data_mut()
                 .apis
                 .files
-                .seek(record.handle, OWNER, offset, args[2] as u32)
+                .seek(record.handle, file_owner, offset, args[2] as u32)
             {
                 Ok(_) => 0,
                 Err(_) => u64::from(u32::MAX),
@@ -363,7 +364,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .get_data_mut()
                 .apis
                 .files
-                .seek(record.handle, OWNER, 0, 1)
+                .seek(record.handle, file_owner, 0, 1)
             {
                 Ok(position) => position,
                 Err(_) => u64::from(u32::MAX),
@@ -395,7 +396,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .get_data_mut()
                 .apis
                 .files
-                .write(record.handle, OWNER, &[byte])?;
+                .write(record.handle, file_owner, &[byte])?;
             u64::from(byte)
         }
         Call::Puts => {

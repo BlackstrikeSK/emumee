@@ -1,7 +1,6 @@
 //! Guest-only bounded legacy-profile file namespace mutation.
 use super::*;
 use emumee_core::filesystem::FileError;
-const OWNER: u64 = 1024;
 #[derive(Clone, Copy)]
 pub(super) enum Call {
     Delete(bool),
@@ -67,11 +66,12 @@ fn renamed(
     flags: u32,
     handle: Option<u64>,
 ) -> Result<u64> {
+    let owner = user_processes::pid(engine);
     let (source, bytes) = snapshot(engine, old)?;
     let (destination, replaced) = snapshot(engine, new)?;
     let fs = &mut engine.get_data_mut().apis.files;
     if let Some(handle) = handle {
-        fs.rename_file_handle(handle, OWNER, new, flags & 1 != 0)?;
+        fs.rename_file_handle(handle, owner, new, flags & 1 != 0)?;
     } else {
         fs.move_file(old, new, flags)?;
     }
@@ -83,6 +83,7 @@ fn renamed(
     Ok(1)
 }
 fn rename_handle(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
+    let owner = user_processes::pid(engine);
     ensure!(
         args[1] as u32 == 3,
         "SetFileInformationByHandle classes outside FileRenameInfo are not modeled"
@@ -153,7 +154,7 @@ fn rename_handle(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
         !new.starts_with(':'),
         "FILE_RENAME_INFO alternate streams are not modeled"
     );
-    let source = engine.get_data().apis.files.handle_path(args[0], OWNER)?;
+    let source = engine.get_data().apis.files.handle_path(args[0], owner)?;
     renamed(engine, &source, &new, u32::from(raw[0] != 0), Some(args[0]))
 }
 pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> Result<u64> {

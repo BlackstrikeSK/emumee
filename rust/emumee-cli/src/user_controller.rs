@@ -75,7 +75,7 @@ pub fn run(source: &Path, root: &Path, options: Options) -> Result<Value> {
             )
         })
         .transpose()?;
-    let request = Request {
+    let mut request = Request {
         schema: 2,
         profile: PROFILE.into(),
         run_id: run_id()?,
@@ -108,7 +108,8 @@ pub fn run(source: &Path, root: &Path, options: Options) -> Result<Value> {
         .map_err(anyhow::Error::msg)?;
     emumee_engine::user::preflight(&request, &bytes, persona.as_deref(), &payloads)?;
     if let Some(raw) = &persona {
-        request.resolve_persona(raw)?;
+        let resolved = request.resolve_persona(raw)?;
+        request.clock_utc_filetime = resolved.projection().data.clock.utc_filetime;
     }
     let raw = bounded_json(&request, MAX_REQUEST)?;
     let expected = digest(&raw);

@@ -167,6 +167,7 @@ enum Model {
     Sleep,
     Tick32,
     Tick64,
+    Calendar(time::Calendar),
     Counter,
     Frequency,
     FileTime,
@@ -1210,6 +1211,33 @@ fn definition(architecture: Architecture, module: &str, name: &str) -> Binding {
         ("kernel32" | "kernelbase", "Sleep") => (Model::Sleep, 1, C::Stdcall, T::U32),
         ("kernel32" | "kernelbase", "GetTickCount") => (Model::Tick32, 0, C::Stdcall, T::U32),
         ("kernel32" | "kernelbase", "GetTickCount64") => (Model::Tick64, 0, C::Stdcall, T::U64),
+        ("kernel32" | "kernelbase", "GetSystemTime") => {
+            (Model::Calendar(time::Calendar::Utc), 1, C::Stdcall, T::Void)
+        }
+        ("kernel32" | "kernelbase", "GetLocalTime") => {
+            (Model::Calendar(time::Calendar::Local), 1, C::Stdcall, T::Void)
+        }
+        ("kernel32" | "kernelbase" | "api-ms-win-core-timezone-l1-1-0", "GetTimeZoneInformation") => {
+            (Model::Calendar(time::Calendar::Zone), 1, C::Stdcall, T::U32)
+        }
+        ("kernel32" | "kernelbase" | "api-ms-win-core-timezone-l1-1-0", "GetDynamicTimeZoneInformation") => {
+            (Model::Calendar(time::Calendar::DynamicZone), 1, C::Stdcall, T::U32)
+        }
+        ("kernel32" | "kernelbase", "CompareFileTime") => {
+            (Model::Calendar(time::Calendar::Compare), 2, C::Stdcall, T::U32)
+        }
+        ("kernel32" | "kernelbase", "FileTimeToSystemTime") => {
+            (Model::Calendar(time::Calendar::Fields), 2, C::Stdcall, T::U32)
+        }
+        ("kernel32" | "kernelbase", "SystemTimeToFileTime") => {
+            (Model::Calendar(time::Calendar::FromFields), 2, C::Stdcall, T::U32)
+        }
+        ("kernel32" | "kernelbase", "GetSystemTimes") => {
+            (Model::Calendar(time::Calendar::SystemTimes), 3, C::Stdcall, T::U32)
+        }
+        ("winmm", "timeGetTime") => {
+            (Model::Calendar(time::Calendar::MultimediaUptime), 0, C::Stdcall, T::U32)
+        }
         ("kernel32" | "kernelbase", "QueryPerformanceCounter") => {
             (Model::Counter, 1, C::Stdcall, T::U32)
         }
@@ -1889,6 +1917,7 @@ fn call(engine: &mut Unicorn<Trace>, binding: &Binding, args: &[u64]) -> Result<
                 value
             }
         }
+        Model::Calendar(call) => time::calendar(engine, call, args)?,
         Model::Counter
         | Model::Frequency
         | Model::FileTime

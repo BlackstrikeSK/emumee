@@ -40,6 +40,7 @@ pub struct ConfigurationReceipt {
 #[derive(Clone, Debug)]
 pub(crate) struct Machine {
     windows_build: u32,
+    timezone: String,
     boot_debug: bool,
     code_integrity_options: Option<u32>,
     object_namespace: Option<emumee_core::kernel_namespace::Namespace>,
@@ -52,6 +53,7 @@ impl Machine {
     pub(crate) fn fixture() -> Self {
         Self {
             windows_build: 22631,
+            timezone: "Eastern Standard Time".into(),
             boot_debug: false,
             code_integrity_options: None,
             object_namespace: None,
@@ -63,6 +65,9 @@ impl Machine {
     }
     pub(crate) fn windows_build(&self) -> u32 {
         self.windows_build
+    }
+    pub(crate) fn timezone(&self) -> &str {
+        &self.timezone
     }
     pub(crate) fn boot_debug(&self) -> bool {
         self.boot_debug
@@ -246,6 +251,7 @@ impl Prepared {
             state,
             machine: Machine {
                 windows_build: value.windows_build,
+                timezone: "UTC".into(),
                 boot_debug: false,
                 code_integrity_options: None,
                 object_namespace: None,
@@ -258,6 +264,10 @@ impl Prepared {
     }
 
     pub(crate) fn new(validated: ValidatedPersona, request: Request) -> Result<Self> {
+        let timezone = validated.effective_json()["timezone"]
+            .as_str()
+            .context("Validated time zone absent")?
+            .to_owned();
         let boot_debug = validated.effective_json()["boot_config"]["debug"]
             .as_bool()
             .context("Validated boot debug policy absent")?;
@@ -418,6 +428,7 @@ impl Prepared {
         }
         let machine = Machine {
             windows_build: receipt.windows_build,
+            timezone,
             boot_debug,
             code_integrity_options,
             object_namespace,

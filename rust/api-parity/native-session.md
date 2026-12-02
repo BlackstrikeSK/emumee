@@ -1,5 +1,11 @@
 # Native PE session checkpoint
 
+## COM apartments, system information and Windows directories
+
+The rebuilt release at `output/rust-pe-com-system-followup-20261202/` closes 1006 contracts and leaves 1584 open.
+The new rows cover COM and OLE apartment initialization and caller-width
+system-information, affinity, memory, Windows-directory and console output on both guest architectures.
+
 ## SHLWAPI substring and path join contracts
 
 The rebuilt release at `output/rust-pe-shlwapi-followup-20261202/` closes 934 contracts and leaves 1656 open.

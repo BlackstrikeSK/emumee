@@ -97,6 +97,7 @@ pub(crate) fn initialize(engine: &mut Unicorn<Trace>) -> Result<()> {
     for (module, names) in [
         ("kernel32.dll", &["ExitProcess"][..]),
         ("kernelbase.dll", &["ExitProcess"][..]),
+        ("ole32.dll", &["OleUninitialize"][..]),
         (
             "ntdll.dll",
             &["RtlExitUserProcess", "LdrLoadDll", "LdrUnloadDll"][..],

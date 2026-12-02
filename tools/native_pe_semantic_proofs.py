@@ -58,6 +58,12 @@ CHECKERS = {
     'emumee.native-semantic.shlwapi-path-append.v1': 'native_pe_semantic_shlwapi_path_append',
     'emumee.native-semantic.muldiv.v1': 'native_pe_semantic_muldiv',
     'emumee.native-semantic.guid-strings.v1': 'native_pe_semantic_guid_strings',
+    'emumee.native-semantic.com-apartments.v1': 'native_pe_semantic_com_apartments',
+    'emumee.native-semantic.system-info.v1': 'native_pe_semantic_system_info',
+    'emumee.native-semantic.windows-directories.v1': 'native_pe_semantic_windows_directories',
+    'emumee.native-semantic.affinity-query.v1': 'native_pe_semantic_affinity_query',
+    'emumee.native-semantic.console-output.v1': 'native_pe_semantic_console_output',
+    'emumee.native-semantic.memory-status.v1': 'native_pe_semantic_memory_status',
 }
 
 

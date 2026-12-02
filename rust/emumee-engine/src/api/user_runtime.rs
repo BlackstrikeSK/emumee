@@ -89,6 +89,7 @@ pub(crate) fn retire_thread(engine: &mut Unicorn<Trace>, thread: u64) {
     let state = &mut engine.get_data_mut().apis;
     state.user_runtime.slots.retire_thread(thread);
     state.persona.retire_thread(thread);
+    state.com.retire_apartment(thread);
 }
 pub(super) fn definition(
     architecture: Architecture,
@@ -818,18 +819,19 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             );
             let cpu = &engine.get_data().cpu.profile;
             let logical = cpu.cores * cpu.threads_per_core;
+            let visible = if width == 4 { logical.min(32) } else { logical };
             p(
                 &mut b,
                 8 + 2 * width,
-                if logical == 64 {
+                if visible == 64 {
                     u64::MAX
                 } else {
-                    (1u64 << logical) - 1
+                    (1u64 << visible) - 1
                 },
                 width,
             );
             let at = 8 + 3 * width;
-            b[at..at + 4].copy_from_slice(&logical.to_le_bytes());
+            b[at..at + 4].copy_from_slice(&visible.to_le_bytes());
             b[at + 4..at + 8].copy_from_slice(&(if arch64 { 8664u32 } else { 586 }).to_le_bytes());
             b[at + 8..at + 12].copy_from_slice(&65536u32.to_le_bytes());
             b[at + 12..at + 14].copy_from_slice(&6u16.to_le_bytes());
@@ -866,29 +868,42 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 .machine
                 .receipt()
                 .map_or(total / 2, |r| r.available_memory_mb * 1024 * 1024);
-            let load = ((total - available.min(total)) * 100 / total) as u32;
+            let output = args[0];
             let size = if extended { 64 } else { 8 + 6 * width };
-            if extended && read(engine, args[0], 4)? != 64u32.to_le_bytes() {
-                return Ok(fail(engine, 87));
+            if output == 0 {
+                return Ok(if extended { fail(engine, 87) } else { 0 });
             }
+            if extended {
+                if !engine.get_data().apis.memory.allows(output, 4, P::READ) {
+                    return Ok(fail(engine, 998));
+                }
+                if read(engine, output, 4)? != (size as u32).to_le_bytes() {
+                    return Ok(fail(engine, 87));
+                }
+                if !writable(engine, output, size as u64) {
+                    return Ok(fail(engine, 998));
+                }
+            }
+            let used_percent = (total - available.min(total)) * 100;
+            let load = used_percent / total;
+            let remainder = (used_percent % total) * 2;
+            let load = (load + u64::from(remainder > total || (remainder == total && load % 2 == 1))) as u32;
             let mut b = vec![0; size];
             b[..4].copy_from_slice(&(size as u32).to_le_bytes());
             b[4..8].copy_from_slice(&load.to_le_bytes());
+            const MIB: u64 = 1024 * 1024;
+            let (virtual_total, reserved) = if width == 8 {
+                (0x7fff_fffd_ffff, 1024 * MIB)
+            } else {
+                (0x7ffd_ffff, 256 * MIB)
+            };
             let values = [
                 total,
                 available,
-                total,
-                available,
-                if width == 8 {
-                    0x7fffffff0000
-                } else {
-                    0x7fff0000
-                },
-                if width == 8 {
-                    0x7ffff0000000
-                } else {
-                    0x7ffe0000
-                },
+                total + 8192 * MIB,
+                available + 4096 * MIB,
+                virtual_total,
+                virtual_total - reserved,
             ];
             for (i, value) in values.into_iter().enumerate() {
                 p(

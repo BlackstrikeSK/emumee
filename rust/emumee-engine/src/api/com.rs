@@ -142,10 +142,21 @@ impl Report {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ApartmentMode {
+    SingleThreaded,
+    MultiThreaded,
+}
+
+struct Apartment {
+    mode: ApartmentMode,
+    com_depth: u32,
+    ole_depth: u32,
+}
+
 #[derive(Default)]
 pub(crate) struct State {
-    /// Apartment nesting depth: CoInitialize/CoUninitialize pairs.
-    apartment: u32,
+    apartments: BTreeMap<u64, Apartment>,
     guids: u32,
     objects: BTreeMap<u64, Object>,
     /// Addresses released to zero, kept so a use-after-release is reported.
@@ -154,6 +165,39 @@ pub(crate) struct State {
 }
 
 impl State {
+    fn initialize(&mut self, thread: u64, mode: ApartmentMode, ole: bool) -> u64 {
+        let apartment = self.apartments.entry(thread).or_insert(Apartment {
+            mode,
+            com_depth: 0,
+            ole_depth: 0,
+        });
+        if apartment.mode != mode {
+            return 0x8001_0106; // RPC_E_CHANGED_MODE
+        }
+        let already_initialized = apartment.ole_depth != 0 || (!ole && apartment.com_depth != 0);
+        let depth = if ole { &mut apartment.ole_depth } else { &mut apartment.com_depth };
+        let Some(next) = depth.checked_add(1) else {
+            return 0x8007_000e; // E_OUTOFMEMORY
+        };
+        *depth = next;
+        if already_initialized { S_FALSE } else { S_OK }
+    }
+
+    fn uninitialize(&mut self, thread: u64, ole: bool) {
+        let Some(apartment) = self.apartments.get_mut(&thread) else {
+            return;
+        };
+        let depth = if ole { &mut apartment.ole_depth } else { &mut apartment.com_depth };
+        *depth = depth.saturating_sub(1);
+        if apartment.com_depth == 0 && apartment.ole_depth == 0 {
+            self.retire_apartment(thread);
+        }
+    }
+
+    pub(super) fn retire_apartment(&mut self, thread: u64) {
+        self.apartments.remove(&thread);
+    }
+
     fn record(&mut self, api: &'static str, detail: String) {
         self.report.events.push(Event { api, detail });
         if self.report.events.len() > 64 {
@@ -169,6 +213,7 @@ pub(super) enum Call {
     CoInitializeEx,
     OleInitialize,
     CoUninitialize,
+    OleUninitialize,
     /// CoInitializeSecurity / CoSetProxyBlanket: recorded, no effect.
     SecurityNoop { argc: usize },
     CoCreateGuid,
@@ -207,6 +252,7 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T)> {
         ("ole32" | "combase", "CoInitializeEx") => (CoInitializeEx, 2, T::U32),
         ("ole32" | "combase", "OleInitialize") => (OleInitialize, 1, T::U32),
         ("ole32" | "combase", "CoUninitialize") => (CoUninitialize, 0, T::Void),
+        ("ole32", "OleUninitialize") => (OleUninitialize, 0, T::Void),
         ("ole32" | "combase", "CoInitializeSecurity") => (SecurityNoop { argc: 9 }, 9, T::U32),
         ("ole32" | "combase", "CoSetProxyBlanket") => (SecurityNoop { argc: 8 }, 8, T::U32),
         ("ole32" | "combase", "CoCreateGuid") => (CoCreateGuid, 1, T::U32),
@@ -395,14 +441,25 @@ fn next_guid(engine: &mut Unicorn<Trace>) -> [u8; 16] {
 pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> Result<u64> {
     match call {
         Call::CoInitialize | Call::CoInitializeEx | Call::OleInitialize => {
-            let state = &mut engine.get_data_mut().apis.com;
-            state.apartment += 1;
-            // A nested initialize reports S_FALSE, as the apartment is already up.
-            Ok(if state.apartment > 1 { S_FALSE } else { S_OK })
+            let flags = if matches!(call, Call::CoInitializeEx) {
+                args[1] as u32
+            } else {
+                2 // COINIT_APARTMENTTHREADED
+            };
+            if args[0] != 0 || flags & !0x0e != 0 {
+                return Ok(E_INVALIDARG);
+            }
+            let mode = if flags & 2 != 0 {
+                ApartmentMode::SingleThreaded
+            } else {
+                ApartmentMode::MultiThreaded
+            };
+            let thread = user_threads::current_id(engine);
+            Ok(engine.get_data_mut().apis.com.initialize(thread, mode, matches!(call, Call::OleInitialize)))
         }
-        Call::CoUninitialize => {
-            let state = &mut engine.get_data_mut().apis.com;
-            state.apartment = state.apartment.saturating_sub(1);
+        Call::CoUninitialize | Call::OleUninitialize => {
+            let thread = user_threads::current_id(engine);
+            engine.get_data_mut().apis.com.uninitialize(thread, matches!(call, Call::OleUninitialize));
             Ok(0)
         }
         Call::SecurityNoop { argc } => {

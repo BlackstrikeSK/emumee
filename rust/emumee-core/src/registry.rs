@@ -117,11 +117,11 @@ fn full_path(path: &str) -> Result<String> {
 fn text_type(value_type: u32) -> bool {
     matches!(value_type, REG_SZ | REG_EXPAND_SZ | REG_MULTI_SZ)
 }
-fn validate_value(value_type: u32, data: &[u8]) -> Result<()> {
+fn validate_value(value_type: u32, length: usize) -> Result<()> {
     if !matches!(
         value_type,
         REG_SZ | REG_EXPAND_SZ | REG_BINARY | REG_DWORD | REG_MULTI_SZ | REG_QWORD
-    ) || data.len() > MAX_VALUE
+    ) || length > MAX_VALUE
     {
         return Err(error(50, "unsupported registry type or value size"));
     }
@@ -418,7 +418,7 @@ impl Registry {
         wide: bool,
     ) -> Result<()> {
         valid_name(name)?;
-        validate_value(value_type, data)?;
+        validate_value(value_type, data.len())?;
         let path = full_path(path)?;
         let name = if name.eq_ignore_ascii_case("default") {
             ""
@@ -593,17 +593,39 @@ impl Registry {
         data: &[u8],
         wide: bool,
     ) -> Result<()> {
+        let id = self.set_value_target(owner, handle, name, value_type, data.len())?;
+        self.store(id, name, value_type, data, wide);
+        Ok(())
+    }
+    pub fn check_set_value(
+        &self,
+        owner: u64,
+        handle: u64,
+        name: &str,
+        value_type: u32,
+        length: usize,
+    ) -> Result<()> {
+        self.set_value_target(owner, handle, name, value_type, length).map(|_| ())
+    }
+    fn set_value_target(
+        &self,
+        owner: u64,
+        handle: u64,
+        name: &str,
+        value_type: u32,
+        length: usize,
+    ) -> Result<u64> {
         let id = self.resolve(owner, handle, KEY_SET_VALUE)?;
         valid_name(name)?;
-        validate_value(value_type, data)?;
+        validate_value(value_type, length)?;
+        let name = fold(name);
         let previous = self.keys[&id]
             .values
             .iter()
-            .find(|value| fold(&value.name) == fold(name))
+            .find(|value| fold(&value.name) == name)
             .map(|value| value.data.len());
-        self.check_value_limit(previous, data.len())?;
-        self.store(id, name, value_type, data, wide);
-        Ok(())
+        self.check_value_limit(previous, length)?;
+        Ok(id)
     }
     pub fn delete_value(&mut self, owner: u64, handle: u64, name: &str) -> Result<()> {
         let id = self.resolve(owner, handle, KEY_SET_VALUE)?;
@@ -783,6 +805,9 @@ impl Registry {
                 key.path.rsplit_once('\\').map(|(_, name)| name.to_owned())
             })
             .collect()
+    }
+    pub fn last_write_time(&self) -> u64 {
+        self.filetime
     }
     pub fn enum_key(&self, owner: u64, handle: u64, index: u32) -> Result<String> {
         let id = self.resolve(owner, handle, KEY_ENUMERATE_SUB_KEYS)?;

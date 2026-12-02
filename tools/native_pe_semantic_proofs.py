@@ -33,6 +33,9 @@ CHECKERS = {
     'emumee.native-semantic.version-condition.v1': 'native_pe_semantic_version_condition',
     'emumee.native-semantic.registry-keys.v1': 'native_pe_semantic_registry_keys',
     'emumee.native-semantic.version-identity.v1': 'native_pe_semantic_version_identity',
+    'emumee.native-semantic.registry-values.v1': 'native_pe_semantic_registry_values',
+    'emumee.native-semantic.registry-metadata.v1': 'native_pe_semantic_registry_metadata',
+    'emumee.native-semantic.crt-string-units.v1': 'native_pe_semantic_crt_string_units',
 }
 
 

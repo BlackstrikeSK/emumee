@@ -23,6 +23,11 @@ pub(super) fn event(call: Call) -> Option<&'static str> {
         Call::Create { .. } => "virtual_registry_key_create",
         Call::Delete { .. } => "virtual_registry_key_delete",
         Call::Close => "virtual_registry_key_close",
+        Call::Set { .. } => "virtual_registry_write",
+        Call::Query { .. } | Call::Get { .. } => "virtual_registry_query",
+        Call::EnumValue { .. } => "virtual_registry_value_enum",
+        Call::EnumKey { .. } => "virtual_registry_key_enum",
+        Call::Info { .. } => "virtual_registry_key_info",
         _ => return None,
     })
 }
@@ -240,8 +245,9 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             if size != 0 && args[4] == 0 {
                 return Ok(87);
             }
-            let mut probe = engine.get_data().apis.registry.clone();
-            if let Err(error) = probe.set_value(owner, args[0], &name, args[3] as u32, &[], wide) {
+            if let Err(error) = engine.get_data().apis.registry.check_set_value(
+                owner, args[0], &name, args[3] as u32, size as usize,
+            ) {
                 return status(error);
             }
             let bytes = read(engine, args[4], size)?;
@@ -479,12 +485,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 writes.push((args[6], 0u32.to_le_bytes().to_vec()));
             }
             if args[7] != 0 {
-                let time = engine
-                    .get_data()
-                    .apis
-                    .registry
-                    .query_info(owner, args[0], wide)?
-                    .filetime;
+                let time = engine.get_data().apis.registry.last_write_time();
                 writes.push((args[7], time.to_le_bytes().to_vec()));
             }
             Ok(if outputs(engine, &writes)? { 0 } else { 998 })
@@ -493,10 +494,6 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             if args[3] != 0 || (args[1] != 0 && args[2] == 0) {
                 return Ok(87);
             }
-            ensure!(
-                args[10] == 0,
-                "Registry security descriptor size is not modeled"
-            );
             let info = match engine
                 .get_data()
                 .apis
@@ -532,6 +529,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 (args[7], info.values),
                 (args[8], info.max_value_name_units),
                 (args[9], info.max_value_data_bytes),
+                (args[10], 0),
             ] {
                 if at != 0 {
                     writes.push((at, value.to_le_bytes().to_vec()));

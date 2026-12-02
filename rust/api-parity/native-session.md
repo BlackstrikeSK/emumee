@@ -1,5 +1,14 @@
 # Native PE session checkpoint
 
+## Registry value, key metadata and CRT string contracts (2026-11-28)
+
+The rebuilt release is qualified under `output/rust-pe-registry-values-20261128/`, covering 598 of
+2590 contracts with 1992 open. The 90 added rows cover registry value
+operations and key metadata alongside MSVCRT byte and UTF-16 string
+contracts. See `../../docs/native-pe/registry-value-contracts.md`,
+`../../docs/native-pe/registry-metadata-contracts.md` and
+`../../docs/native-pe/crt-string-unit-contracts.md`.
+
 ## Manifest-selected and native version identity (2026-11-27)
 
 The rebuilt release is qualified under `output/rust-pe-version-identity-20261127/`, covering 508 of

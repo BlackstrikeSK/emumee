@@ -66,6 +66,9 @@ CHECKERS = {
     'emumee.native-semantic.memory-status.v1': 'native_pe_semantic_memory_status',
     'emumee.native-semantic.byte-order.v1': 'native_pe_semantic_byte_order',
     'emumee.native-semantic.sid-helpers.v1': 'native_pe_semantic_sid_helpers',
+    'emumee.native-semantic.inet-addresses.v1': 'native_pe_semantic_inet_addresses',
+    'emumee.native-semantic.net-helpers.v1': 'native_pe_semantic_net_helpers',
+    'emumee.native-semantic.local-atoms.v1': 'native_pe_semantic_local_atoms',
 }
 
 

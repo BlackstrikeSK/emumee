@@ -47,6 +47,7 @@ pub(crate) mod mdl;
 pub(crate) mod native_loader;
 mod adapters;
 mod com;
+mod atoms;
 mod crypto;
 mod dns;
 mod http_config;
@@ -240,6 +241,7 @@ enum Model {
     Icmp(icmp::Call),
     Dns(dns::Call),
     Lanman(lanman::Call),
+    Atoms(atoms::Call),
     Heap(heap::Call),
     Crt(crt::Call),
     WinAlloc(win_alloc::Call),
@@ -386,6 +388,7 @@ pub(super) struct ApiState {
     pub(crate) dns: dns::State,
     pub(crate) http_config: http_config::State,
     pub(crate) lanman: lanman::State,
+    pub(crate) atoms: atoms::State,
     pub(crate) service_control_handles: u64,
     pub(crate) user_bootstrap: Option<user_bootstrap::State>,
     pub(crate) user_loader: user_loader::State,
@@ -498,6 +501,7 @@ impl ApiState {
             dns: dns::State::default(),
             http_config: http_config::State::default(),
             lanman: lanman::State::default(),
+            atoms: atoms::State::default(),
             service_control_handles: 0,
             user_bootstrap: None,
             user_loader: user_loader::State::default(),
@@ -960,6 +964,12 @@ fn definition(architecture: Architecture, module: &str, name: &str) -> Binding {
     }
     if let Some((call, count, returns)) = dns::definition(module, name) {
         binding.model = Model::Dns(call);
+        binding.count = count;
+        binding.returns = returns;
+        return binding;
+    }
+    if let Some((call, count, returns)) = atoms::definition(module, name) {
+        binding.model = Model::Atoms(call);
         binding.count = count;
         binding.returns = returns;
         return binding;
@@ -1855,6 +1865,7 @@ fn call(engine: &mut Unicorn<Trace>, binding: &Binding, args: &[u64]) -> Result<
         Model::Icmp(call) => icmp::invoke(engine, args, call)?,
         Model::Dns(call) => dns::invoke(engine, args, call)?,
         Model::Lanman(call) => lanman::invoke(engine, args, call)?,
+        Model::Atoms(call) => atoms::invoke(engine, args, call)?,
         Model::Heap(call) => heap::invoke(engine, args, call)?,
         Model::Registry(call) => registry::invoke(engine, args, call)?,
         Model::NativeRegistry(call) => kernel_registry::call(engine, call, args)?,

@@ -1,5 +1,12 @@
 # Native PE session checkpoint
 
+## Winsock text addresses, network helpers and local atoms
+
+The rebuilt release at `output/rust-pe-inet-atoms-followup-20261202/` closes 1074 contracts and leaves 1516 open.
+The new rows cover the Winsock text-address helpers, ntdll `RtlComputeCrc32` and
+`RtlIpv4AddressToStringExW`, iphlpapi `ConvertLengthToIpv4Mask` and the kernel32 local
+atom table, measured against the installed x86 and x64 libraries.
+
 ## Winsock byte order and ADVAPI32 SID helpers
 
 The rebuilt release at `output/rust-pe-sid-byteorder-followup-20261202/` closes 1042 contracts and leaves 1548 open.

@@ -59,6 +59,7 @@ pub(super) enum Call {
         wide: bool,
     },
     Ipv4Text,
+    Crc32,
 }
 pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T, C)> {
     let kernel = matches!(module, "kernel32" | "kernelbase");
@@ -237,6 +238,7 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T, C)
         // reserved and sort-handle arguments this profile does not use.
         "LCMapStringEx" if strings => (Call::MapString { wide: true }, 9, T::U32),
         "RtlIpv4AddressToStringExW" if module == "ntdll" => (Call::Ipv4Text, 4, T::U32),
+        "RtlComputeCrc32" if module == "ntdll" => (Call::Crc32, 3, T::U32),
         _ => return None,
     };
     Some((call, count, returns, convention))
@@ -1001,16 +1003,13 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             engine.get_data_mut().apis.last_error = 0;
             produced as u64
         }
-        // RtlIpv4AddressToStringExW returns NTSTATUS and always reports the
-        // required length, including when the buffer is too small.
+        // RtlIpv4AddressToStringExW returns NTSTATUS. A null address or length
+        // pointer fails first; a short capacity then reports the required
+        // length, even for a null string; only then does a null string fail.
+        // Other unusable pointers fault, as they do natively.
         Call::Ipv4Text => {
             const STATUS_INVALID_PARAMETER: u64 = 0xc000000d;
-            if args[0] == 0
-                || args[2] == 0
-                || !accessible(engine, args[0], 4, P::READ)
-                || !accessible(engine, args[3], 4, P::READ)
-                || !accessible(engine, args[3], 4, P::WRITE)
-            {
+            if args[0] == 0 || args[3] == 0 {
                 return Ok(STATUS_INVALID_PARAMETER);
             }
             let octets = read(engine, args[0], 4)?;
@@ -1022,9 +1021,11 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 rendered.push_str(&port.swap_bytes().to_string());
             }
             let required = rendered.chars().count() as u32 + 1;
-            if capacity < required || !accessible(engine, args[2], required as usize * 2, P::WRITE)
-            {
+            if capacity < required {
                 put(engine, args[3], &required.to_le_bytes())?;
+                return Ok(STATUS_INVALID_PARAMETER);
+            }
+            if args[2] == 0 {
                 return Ok(STATUS_INVALID_PARAMETER);
             }
             let mut bytes: Vec<u8> = rendered.encode_utf16().flat_map(u16::to_le_bytes).collect();
@@ -1032,6 +1033,28 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             put(engine, args[2], &bytes)?;
             put(engine, args[3], &required.to_le_bytes())?;
             0
+        }
+        // RtlComputeCrc32(PartialCrc, Buffer, Length) continues the reflected
+        // IEEE CRC-32 from PartialCrc. A null buffer answers 0 for any length,
+        // without reading; the last error is untouched.
+        Call::Crc32 => {
+            if args[1] == 0 {
+                return Ok(0);
+            }
+            let mut crc = !(args[0] as u32);
+            let (mut at, mut remaining) = (args[1], args[2] as u32 as u64);
+            while remaining > 0 {
+                let chunk = remaining.min(0x10000);
+                for byte in read(engine, at, chunk)? {
+                    crc ^= byte as u32;
+                    for _ in 0..8 {
+                        crc = if crc & 1 != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+                    }
+                }
+                at += chunk;
+                remaining -= chunk;
+            }
+            (!crc) as u64
         }
     })
 }

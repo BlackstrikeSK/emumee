@@ -1072,10 +1072,8 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
     match call {
         Call::LengthToMask => {
             // ConvertLengthToIpv4Mask(MaskLength, Mask): the mask is reported
-            // in network order, and a length past 32 reports INADDR_NONE.
-            if args[1] == 0 {
-                return Ok(ERROR_INVALID_PARAMETER);
-            }
+            // in network order, and a length past 32 reports INADDR_NONE. A
+            // null mask faults, as it does natively; the last error is kept.
             let length = args[0] as u32;
             if length > 32 {
                 write_dword(engine, args[1], u32::MAX)?;

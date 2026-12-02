@@ -19,6 +19,8 @@ use super::*;
 use emumee_core::artifacts::ArtifactKind;
 use std::collections::BTreeMap;
 
+mod inet;
+
 const INVALID_SOCKET: u64 = 0xffff_ffff;
 const SOCKET_ERROR: u64 = 0xffff_ffff;
 
@@ -36,6 +38,8 @@ const WSANOTINITIALISED: u32 = 10093;
 const WSAHOST_NOT_FOUND: u32 = 11001;
 
 const AF_INET: u32 = 2;
+const AF_INET6: u32 = 23;
+const INADDR_NONE: u64 = 0xffff_ffff;
 const SOCK_STREAM: u32 = 1;
 const SOCK_DGRAM: u32 = 2;
 
@@ -394,12 +398,16 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             state.started -= 1;
             return ok(engine, 0);
         }
+        // The text-address helpers work before initialization too.
+        Call::InetAddr | Call::InetNtoa | Call::InetPton | Call::InetNtop { .. } => {
+            return inet_call(engine, args, call)
+        }
         _ => {}
     }
     if !started(engine) {
         // Every remaining entry point needs an initialized stack.
         let result = match call {
-            Call::Socket | Call::Accept | Call::GetHostByName | Call::InetNtoa => 0,
+            Call::Socket | Call::Accept | Call::GetHostByName => 0,
             _ => SOCKET_ERROR,
         };
         return fail(engine, WSANOTINITIALISED, result);
@@ -685,17 +693,42 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             heap::release(engine, args[0])?;
             Ok(0)
         }
+        // Handled before initialization is checked.
+        Call::Startup
+        | Call::Cleanup
+        | Call::SetLastError
+        | Call::GetLastError
+        | Call::Htonl
+        | Call::Htons
+        | Call::Ntohl
+        | Call::Ntohs
+        | Call::InetAddr
+        | Call::InetNtoa
+        | Call::InetPton
+        | Call::InetNtop { .. } => unreachable!("handled above"),
+    }
+}
+
+/// Read one byte of a narrow guest string; the native parsers read lazily.
+fn text_byte(engine: &Unicorn<Trace>, base: u64, index: usize) -> Result<u8> {
+    Ok(read(engine, base + index as u64, 1)?[0])
+}
+
+/// `inet_addr`, `inet_ntoa`, `inet_pton`, `inet_ntop` and `InetNtopW`, with the
+/// installed ws2_32 semantics (see `inet`): no WSAStartup is needed, and a
+/// successful parse or format keeps the caller's last error.
+fn inet_call(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> Result<u64> {
+    match call {
         Call::InetAddr => {
-            let text = files::path(engine, args[0], false)?;
-            match parse_ipv4(&text) {
-                // inet_addr answers network byte order.
-                Some(address) => Ok(u32::from_le_bytes(address) as u64),
-                None => Ok(INVALID_SOCKET), // INADDR_NONE
+            if args[0] == 0 {
+                return fail(engine, WSAEFAULT_OR_INVALID, INADDR_NONE);
             }
+            let address = inet::inet_addr(&mut |index| text_byte(engine, args[0], index))?;
+            Ok(address.map_or(INADDR_NONE, u64::from))
         }
         Call::InetNtoa => {
             // inet_ntoa(in): one static buffer, reused by every call, as
-            // Winsock documents.
+            // Winsock documents. Success clears the last error.
             let packed = args[0] as u32;
             let text = format_ipv4(packed.to_le_bytes());
             let buffer = match engine.get_data().apis.sockets.ntoa {
@@ -710,44 +743,58 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             ok(engine, buffer)
         }
         Call::InetPton => {
-            // inet_pton(family, src, dst)
-            if args[0] as u32 != AF_INET {
+            // inet_pton(family, src, dst): null pointers fail before the family.
+            if args[1] == 0 || args[2] == 0 {
+                return fail(engine, WSAEFAULT_OR_INVALID, SOCKET_ERROR);
+            }
+            let family = args[0] as u32;
+            if family != AF_INET && family != AF_INET6 {
                 return fail(engine, WSAEAFNOSUPPORT, SOCKET_ERROR);
             }
-            let text = files::path(engine, args[1], false)?;
-            match parse_ipv4(&text) {
-                Some(address) => {
-                    put(engine, args[2], &address)?;
-                    ok(engine, 1)
+            let (runs, complete) = {
+                let mut at = |index| text_byte(engine, args[1], index);
+                if family == AF_INET {
+                    match inet::ipv4_strict(&mut at)? {
+                        (Some(address), end) => (vec![(0, address.to_vec())], at(end)? == 0),
+                        (None, _) => (Vec::new(), false),
+                    }
+                } else {
+                    // The IPv6 parser leaves whatever it wrote, even when it fails.
+                    let (parsed, end, out) = inet::ipv6_parse(&mut at)?;
+                    (out.runs(), parsed && at(end)? == 0)
                 }
-                // A malformed address reports zero, not an error.
-                None => ok(engine, 0),
+            };
+            for (offset, bytes) in runs {
+                put(engine, args[2] + offset as u64, &bytes)?;
             }
+            Ok(complete as u64)
         }
         Call::InetNtop { wide } => {
-            // inet_ntop(family, src, dst, size)
-            if args[0] as u32 != AF_INET {
+            // inet_ntop(family, src, dst, size): the family is checked first,
+            // and the size is a 32-bit count of characters.
+            let family = args[0] as u32;
+            if family != AF_INET && family != AF_INET6 {
                 return fail(engine, WSAEAFNOSUPPORT, 0);
             }
-            let raw = read(engine, args[1], 4)?;
-            let text = format_ipv4([raw[0], raw[1], raw[2], raw[3]]);
+            if args[1] == 0 || args[2] == 0 {
+                return fail(engine, WSAEINVAL, 0);
+            }
+            let text = if family == AF_INET {
+                let raw = read(engine, args[1], 4)?;
+                format_ipv4([raw[0], raw[1], raw[2], raw[3]])
+            } else {
+                let raw: [u8; 16] = read(engine, args[1], 16)?.try_into().unwrap();
+                inet::ipv6_to_string(&raw)
+            };
             let bytes = encode(&text, wide);
             let units = if wide { bytes.len() / 2 } else { bytes.len() };
             if (args[3] as u32 as usize) < units {
                 return fail(engine, WSAEINVAL, 0);
             }
             put(engine, args[2], &bytes)?;
-            ok(engine, args[2])
+            Ok(args[2])
         }
-        // Handled before initialization is checked.
-        Call::Startup
-        | Call::Cleanup
-        | Call::SetLastError
-        | Call::GetLastError
-        | Call::Htonl
-        | Call::Htons
-        | Call::Ntohl
-        | Call::Ntohs => unreachable!("handled above"),
+        _ => unreachable!("only the text-address helpers come here"),
     }
 }
 

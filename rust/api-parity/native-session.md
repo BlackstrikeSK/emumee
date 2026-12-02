@@ -1,5 +1,11 @@
 # Native PE session checkpoint
 
+## SHLWAPI substring and path join contracts
+
+The rebuilt release at `output/rust-pe-shlwapi-followup-20261202/` closes 934 contracts and leaves 1656 open.
+The new rows cover SHLWAPI path and substring helpers, and COM/RPC GUID APIs and Kernel32 MulDiv
+on both guest architectures.
+
 ## Secure strings, scalar CRT and guest path contracts (2026-11-28)
 
 The rebuilt release is qualified under `output/rust-pe-crt-paths-qualification-20261128/`, covering 916 of

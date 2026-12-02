@@ -54,6 +54,10 @@ CHECKERS = {
     'emumee.native-semantic.shlwapi-canonical-spelling.v1': 'native_pe_semantic_shlwapi_canonical_spelling',
     'emumee.native-semantic.registry-delete-value.v1': 'native_pe_semantic_registry_delete_value',
     'emumee.native-semantic.registry-legacy-metadata.v1': 'native_pe_semantic_registry_legacy_metadata',
+    'emumee.native-semantic.shlwapi-strstri.v1': 'native_pe_semantic_shlwapi_strstri',
+    'emumee.native-semantic.shlwapi-path-append.v1': 'native_pe_semantic_shlwapi_path_append',
+    'emumee.native-semantic.muldiv.v1': 'native_pe_semantic_muldiv',
+    'emumee.native-semantic.guid-strings.v1': 'native_pe_semantic_guid_strings',
 }
 
 

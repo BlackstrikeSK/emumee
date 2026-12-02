@@ -135,23 +135,16 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call, wide
             Ok(args[0] + units.len() as u64 * w)
         }
         Call::Append => {
-            let mut path = read_units(engine, args[0], wide)?;
-            let more = if args[1] != 0 {
-                read_units(engine, args[1], wide)?
-            } else {
-                Vec::new()
-            };
-            while path.last() == Some(&SEP) || path.last() == Some(&SLASH) {
-                path.pop();
+            if args[1] == 0 {
+                return Ok(0);
             }
-            let more: Vec<u16> = more.into_iter().skip_while(|&u| is_sep(u)).collect();
-            if !more.is_empty() {
-                if !path.is_empty() {
-                    path.push(SEP);
-                }
-                path.extend(more);
+            let directory = read_units(engine, args[0], wide)?;
+            let child = read_units(engine, args[1], wide)?;
+            let joined = join_frozen_path(&directory, &child);
+            if joined.len() >= LIMIT as usize {
+                return Ok(0);
             }
-            write_units(engine, args[0], &path, wide)?;
+            write_units(engine, args[0], &joined, wide)?;
             Ok(1)
         }
         Call::Canonicalize => {
@@ -232,6 +225,108 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call, wide
             Ok(0)
         }
     }
+}
+
+struct PathParts<'a> {
+    drive: &'a [u16],
+    root: &'a [u16],
+    rest: &'a [u16],
+}
+
+fn split_join_path(path: &[u16]) -> PathParts<'_> {
+    let (drive_end, root_end) = if path.first().is_some_and(|&unit| is_sep(unit)) {
+        if path.get(1).is_some_and(|&unit| is_sep(unit)) {
+            // The namespace prefix consumes its own separator before the UNC server and share.
+            let prefix = [
+                SEP,
+                SEP,
+                b'?' as u16,
+                SEP,
+                b'U' as u16,
+                b'N' as u16,
+                b'C' as u16,
+                SEP,
+            ];
+            let start = if path
+                .get(..prefix.len())
+                .is_some_and(|head| same_drive(head, &prefix))
+            {
+                prefix.len()
+            } else {
+                2
+            };
+            let share_end = path
+                .iter()
+                .enumerate()
+                .skip(start)
+                .filter_map(|(index, &unit)| is_sep(unit).then_some(index))
+                .nth(1);
+            share_end.map_or((path.len(), path.len()), |end| (end, end + 1))
+        } else {
+            (0, 1)
+        }
+    } else if path.get(1) == Some(&COLON) {
+        (
+            2,
+            2 + usize::from(path.get(2).is_some_and(|&unit| is_sep(unit))),
+        )
+    } else {
+        (0, 0)
+    };
+    PathParts {
+        drive: &path[..drive_end],
+        root: &path[drive_end..root_end],
+        rest: &path[root_end..],
+    }
+}
+
+fn same_drive(left: &[u16], right: &[u16]) -> bool {
+    left.len() == right.len()
+        && left.iter().zip(right).all(|(&left, &right)| {
+            left == right
+                || (is_sep(left) && is_sep(right))
+                || u8::try_from(left)
+                    .ok()
+                    .zip(u8::try_from(right).ok())
+                    .is_some_and(|(left, right)| left.eq_ignore_ascii_case(&right))
+        })
+}
+
+fn join_frozen_path(directory: &[u16], child: &[u16]) -> Vec<u16> {
+    let directory = split_join_path(directory);
+    let child = split_join_path(child);
+    let drive = if child.drive.is_empty() {
+        directory.drive
+    } else {
+        child.drive
+    };
+    let replace = !child.root.is_empty()
+        || (!child.drive.is_empty() && !same_drive(directory.drive, child.drive));
+    let root = if replace { child.root } else { directory.root };
+    let prefix = if replace { &[][..] } else { directory.rest };
+
+    let mut joined = Vec::new();
+    joined.extend_from_slice(drive);
+    joined.extend_from_slice(root);
+    if root.is_empty()
+        && drive
+            .last()
+            .is_some_and(|&unit| unit != COLON && !is_sep(unit))
+        && (!prefix.is_empty() || !child.rest.is_empty())
+    {
+        joined.push(SEP);
+    }
+    joined.extend_from_slice(prefix);
+    if prefix.last().is_some_and(|&unit| !is_sep(unit)) {
+        joined.push(SEP);
+    }
+    joined.extend_from_slice(child.rest);
+    for unit in &mut joined {
+        if *unit == SLASH {
+            *unit = SEP;
+        }
+    }
+    joined
 }
 
 /// Resolve `.` and `..` components, preserving a leading `X:` drive and a

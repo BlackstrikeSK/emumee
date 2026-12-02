@@ -847,9 +847,8 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 return Ok(fail(engine, 87));
             };
             let unit = if wide { 2usize } else { 1 };
-            // An empty needle matches at the start of the haystack.
             if needle.is_empty() {
-                return Ok(args[0]);
+                return Ok(if fold { 0 } else { args[0] });
             }
             let folded = |data: &[u8]| -> Vec<u8> {
                 if !fold {
@@ -858,17 +857,12 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 if wide {
                     data.chunks_exact(2)
                         .flat_map(|c| {
-                            let u = u16::from_le_bytes([c[0], c[1]]);
-                            let lowered = if u < 128 {
-                                (u as u8).to_ascii_lowercase() as u16
-                            } else {
-                                u
-                            };
-                            lowered.to_le_bytes()
+                            let unit = u16::from_le_bytes([c[0], c[1]]);
+                            map_case_unit(unit, false).to_le_bytes()
                         })
                         .collect()
                 } else {
-                    data.iter().map(|b| b.to_ascii_lowercase()).collect()
+                    data.iter().map(|&byte| map_case_ansi_byte(byte, false)).collect()
                 }
             };
             let hay = folded(&hay);

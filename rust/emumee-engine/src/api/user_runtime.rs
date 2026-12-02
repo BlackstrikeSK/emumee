@@ -9,6 +9,7 @@ use emumee_core::{
 const OWNER: u64 = 1024;
 #[derive(Clone, Copy)]
 pub(super) enum Call {
+    MulDiv,
     Process,
     Exception(crate::native_exceptions::user::Call),
     RuntimeTable(crate::native_exceptions::function_tables::Call),
@@ -105,6 +106,7 @@ pub(super) fn definition(
     let memory = kernel || module.starts_with("api-ms-win-core-memory-");
     let loader = kernel || module.starts_with("api-ms-win-core-libraryloader-");
     Some(match name {
+        "MulDiv" if module == "kernel32" => (Call::MulDiv, 3, T::U32),
         "_except_handler4_common" if module == "msvcrt" || module == "vcruntime140" => (
             Call::Exception(crate::native_exceptions::user::Call::Eh4),
             6,
@@ -439,6 +441,31 @@ pub(super) fn stable_string(engine: &mut Unicorn<Trace>, text: &str, wide: bool)
         .insert(key, (address, (bytes.len() as u64).div_ceil(4096) * 4096));
     Ok(address)
 }
+fn mul_div(number: i32, numerator: i32, denominator: i32) -> i32 {
+    if denominator == 0 {
+        return -1;
+    }
+    if number == 0 || numerator == 0 {
+        return 0;
+    }
+    // The native helper rejects INT_MIN when taking a nonzero multiplicand's magnitude.
+    if number == i32::MIN || numerator == i32::MIN {
+        return -1;
+    }
+    let product = i64::from(number) * i64::from(numerator);
+    let divisor = i64::from(denominator);
+    let magnitude = (product.abs() + divisor.abs() / 2) / divisor.abs();
+    // Windows reports failure for a magnitude above INT_MAX, including INT_MIN.
+    let Ok(result) = i32::try_from(magnitude) else {
+        return -1;
+    };
+    if (product < 0) != (divisor < 0) {
+        -result
+    } else {
+        result
+    }
+}
+
 pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> Result<u64> {
     ensure!(
         !engine.get_data().apis.kernel_mode,
@@ -447,6 +474,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
     let width = engine.get_data().architecture.width();
     let thread = crate::threads::current_id(engine);
     Ok(match call {
+        Call::MulDiv => u64::from(mul_div(args[0] as i32, args[1] as i32, args[2] as i32) as u32),
         Call::RuntimeTable(call) => {
             crate::native_exceptions::function_tables::invoke(engine, call, args)?
         }

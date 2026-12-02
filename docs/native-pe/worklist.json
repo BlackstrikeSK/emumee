@@ -5,12 +5,12 @@
  "feature_matrix": "rust/api-parity/native-feature-matrix.md",
  "api_partition": "docs/native-pe/api-batches.json",
  "validation_policy": "docs/native-pe/validation-policy.json",
- "validation_index": "output/rust-pe-crt-paths-qualification-20261128/source-validation-final/index.json",
+ "validation_index": "output/rust-pe-shlwapi-followup-20261202/source-validation-final/index.json",
  "dependency_integrity_report": "output/rust-pe-m4-complete-20261119-02/audits-02/dependencies-final.json",
  "baseline_failure_classification": "docs/native-pe/baseline-failures.md",
  "bounded_m0_package_smoke": "docs/native-pe/m0-package-smoke.md",
  "effective_registration_review": "docs/native-pe/effective-registration-review.md",
- "effective_registration_report": "output/rust-pe-crt-paths-qualification-20261128/effective-registration-review.json",
+ "effective_registration_report": "output/rust-pe-shlwapi-followup-20261202/effective-registration-review.json",
  "architectures": [
   "x86",
   "x64"
@@ -358,6 +358,22 @@
     {
      "id": "frozen-registry-legacy-metadata",
      "review": "docs/native-pe/registry-legacy-metadata-contracts.md"
+    },
+    {
+     "id": "frozen-shlwapi-strstri",
+     "review": "docs/native-pe/shlwapi-strstri-contracts.md"
+    },
+    {
+     "id": "frozen-shlwapi-path-append",
+     "review": "docs/native-pe/shlwapi-path-append-contracts.md"
+    },
+    {
+     "id": "frozen-muldiv",
+     "review": "docs/native-pe/muldiv-contracts.md"
+    },
+    {
+     "id": "frozen-guid-strings",
+     "review": "docs/native-pe/guid-string-contracts.md"
     }
    ]
   },
@@ -389,7 +405,7 @@
      "review": "docs/native-pe/m10-same-build-release-matrix.md"
     }
    ],
-   "next_action": "The current audit has 916 closed and 1674 open contracts (214 frozen placeholders, 230 models, 456 accepted intentional changes, 16 inapplicable spellings with proof). Continue native parity and the remaining global gates.",
+   "next_action": "The current audit has 934 closed and 1656 open contracts (214 frozen placeholders, 230 models, 474 accepted intentional changes, 16 inapplicable spellings with proof). Continue native parity and the remaining global gates.",
    "exit_tests": [
     "cross-family x86/x64 programs",
     "same-build release matrix",
@@ -401,7 +417,7 @@
  ],
  "limitations": [
   "M5-M7 routing metadata is replaced by the exact API partition when computing status and dependencies",
-  "The current audit has 916 of 2590 contracts closed, with 1674 open",
+  "The current audit has 934 of 2590 contracts closed, with 1656 open",
   "Local output evidence is indexed by rust/api-parity/native-session.md; missing raw files do not become proof"
  ]
 }

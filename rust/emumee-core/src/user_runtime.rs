@@ -1,75 +1,139 @@
 //! Process-owned Win32 slots and critical-section state. No host handles/locks.
 use std::collections::BTreeMap;
 pub const MAX_TLS: usize = 1088;
-pub const MAX_FLS: usize = 128;
-#[derive(Default)]
+/// FLS indices run from 1 to 4079; index 0 is never handed out and is out of range.
+pub const MAX_FLS: usize = 4080;
+/// The installed library keeps FLS indices in chunks of these sizes, which add up to `MAX_FLS`.
+const FLS_CHUNKS: [usize; 8] = [16, 32, 64, 128, 256, 512, 1024, 2048];
+/// TLS indices Windows' own DLLs hold before the program runs, measured in a process that loads only
+/// ntdll, kernel32, kernelbase and apphelp.
+const HELD_TLS: [usize; 2] = [0, 16];
+/// Thread-local and fiber-local slots, as the installed kernel32 keeps them.
+///
+/// Values are kept per thread and per index whether or not the index is allocated: a set at an
+/// unallocated in-range index succeeds and a later get returns it. A thread has FLS storage only
+/// after its first successful `FlsSetValue`; until then `FlsGetValue` fails for every index.
 pub struct Slots {
-    tls: Vec<Option<BTreeMap<u64, u64>>>,
-    fls: Vec<Option<BTreeMap<u64, u64>>>,
+    tls: Vec<bool>,
+    fls: Vec<bool>,
+    tls_values: BTreeMap<u64, BTreeMap<u32, u64>>,
+    fls_values: BTreeMap<u64, BTreeMap<u32, u64>>,
+}
+impl Default for Slots {
+    fn default() -> Self {
+        let mut tls = vec![false; MAX_TLS];
+        for index in HELD_TLS {
+            tls[index] = true;
+        }
+        let mut fls = vec![false; MAX_FLS];
+        fls[0] = true;
+        Self {
+            tls,
+            fls,
+            tls_values: BTreeMap::new(),
+            fls_values: BTreeMap::new(),
+        }
+    }
 }
 impl Slots {
+    fn in_range(fiber: bool, index: u32) -> bool {
+        let index = index as usize;
+        if fiber {
+            (1..MAX_FLS).contains(&index)
+        } else {
+            index < MAX_TLS
+        }
+    }
     /// Clear values before callbacks run, allowing reentrant slot writes without
     /// invoking the same destructor forever. Retirement has its own pass bound.
+    /// Values come back in thread order, so the main thread's comes first.
     pub fn take_fls(&mut self, index: u32, thread: Option<u64>) -> Option<Vec<u64>> {
-        let values = self.fls.get_mut(index as usize)?.as_mut()?;
-        let keys = values
-            .keys()
-            .copied()
-            .filter(|id| thread.is_none_or(|t| *id == t))
-            .collect::<Vec<_>>();
+        if !self.fls.get(index as usize).copied().unwrap_or(false) {
+            return None;
+        }
         Some(
-            keys.into_iter()
-                .filter_map(|id| values.remove(&id))
+            self.fls_values
+                .iter_mut()
+                .filter(|(id, _)| thread.is_none_or(|t| **id == t))
+                .filter_map(|(_, values)| values.remove(&index))
                 .filter(|v| *v != 0)
                 .collect(),
         )
     }
     pub fn retire_thread(&mut self, thread: u64) {
-        for values in self.tls.iter_mut().chain(self.fls.iter_mut()).flatten() {
-            values.remove(&thread);
-        }
+        self.tls_values.remove(&thread);
+        self.fls_values.remove(&thread);
     }
-    pub fn allocate(&mut self, fiber: bool) -> Option<u32> {
-        let slots = if fiber { &mut self.fls } else { &mut self.tls };
-        let index = slots
-            .iter()
-            .position(Option::is_none)
-            .unwrap_or(slots.len());
-        if index >= if fiber { MAX_FLS } else { MAX_TLS } {
+    /// TLS takes the lowest free index and clears the caller's value there, and only the
+    /// caller's. FLS takes the first chunk with a free index and searches it from the offset equal
+    /// to the number of indices in use in that chunk, wrapping to the chunk's start; it keeps
+    /// every value.
+    pub fn allocate(&mut self, fiber: bool, thread: u64) -> Option<u32> {
+        if fiber {
+            let mut start = 0;
+            for size in FLS_CHUNKS {
+                let chunk = &mut self.fls[start..start + size];
+                let used = chunk.iter().filter(|allocated| **allocated).count();
+                if let Some(offset) = (used..size).chain(0..used).find(|offset| !chunk[*offset]) {
+                    chunk[offset] = true;
+                    return Some((start + offset) as u32);
+                }
+                start += size;
+            }
             return None;
         }
-        if index == slots.len() {
-            slots.push(Some(BTreeMap::new()));
-        } else {
-            slots[index] = Some(BTreeMap::new());
+        let index = self.tls.iter().position(|allocated| !allocated)?;
+        self.tls[index] = true;
+        if let Some(values) = self.tls_values.get_mut(&thread) {
+            values.remove(&(index as u32));
         }
         Some(index as u32)
     }
+    /// Release an allocated index and clear its value in every thread.
     pub fn free(&mut self, fiber: bool, index: u32) -> bool {
-        let slots = if fiber { &mut self.fls } else { &mut self.tls };
+        let (slots, values) = if fiber {
+            (&mut self.fls, &mut self.fls_values)
+        } else {
+            (&mut self.tls, &mut self.tls_values)
+        };
         match slots.get_mut(index as usize) {
-            Some(slot) if slot.is_some() => {
-                *slot = None;
+            Some(allocated) if *allocated && Self::in_range(fiber, index) => {
+                *allocated = false;
+                for thread in values.values_mut() {
+                    thread.remove(&index);
+                }
                 true
             }
             _ => false,
         }
     }
     pub fn set(&mut self, fiber: bool, index: u32, thread: u64, value: u64) -> bool {
-        let slots = if fiber { &mut self.fls } else { &mut self.tls };
-        if let Some(Some(values)) = slots.get_mut(index as usize) {
-            values.insert(thread, value);
-            true
-        } else {
-            false
+        if !Self::in_range(fiber, index) {
+            return false;
         }
+        let values = if fiber {
+            &mut self.fls_values
+        } else {
+            &mut self.tls_values
+        };
+        values.entry(thread).or_default().insert(index, value);
+        true
     }
+    /// `None` is the native invalid-parameter failure: an index out of range, or FLS on a
+    /// thread that has no FLS storage yet.
     pub fn get(&self, fiber: bool, index: u32, thread: u64) -> Option<u64> {
-        let slots = if fiber { &self.fls } else { &self.tls };
-        slots
-            .get(index as usize)?
-            .as_ref()
-            .map(|values| values.get(&thread).copied().unwrap_or(0))
+        if !Self::in_range(fiber, index) {
+            return None;
+        }
+        let values = if fiber {
+            self.fls_values.get(&thread)?
+        } else {
+            match self.tls_values.get(&thread) {
+                Some(values) => values,
+                None => return Some(0),
+            }
+        };
+        Some(values.get(&index).copied().unwrap_or(0))
     }
 }
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -105,19 +169,70 @@ impl CriticalSection {
 mod tests {
     use super::*;
     #[test]
-    fn user_slots_are_thread_local_and_freed_indices_are_reused_without_stale_values() {
+    fn user_slots_follow_the_installed_library() {
         let mut slots = Slots::default();
-        for fiber in [false, true] {
-            let id = slots.allocate(fiber).unwrap();
-            assert_eq!(slots.get(fiber, id, 1), Some(0));
-            assert!(slots.set(fiber, id, 1, 0x1234));
-            assert_eq!(slots.get(fiber, id, 2), Some(0));
-            assert!(slots.free(fiber, id));
-            assert_eq!(slots.get(fiber, id, 1), None);
-            assert!(!slots.set(fiber, id, 1, 1));
-            assert_eq!(slots.allocate(fiber), Some(id));
-            assert_eq!(slots.get(fiber, id, 1), Some(0));
-        }
+        // TLS: indices 0 and 16 are held; values live per thread whether or not the index is
+        // allocated.
+        assert!(slots.set(false, 1, 2, 0x99));
+        assert!(slots.set(false, 1, 1, 0x98));
+        assert_eq!(slots.allocate(false, 1), Some(1));
+        assert_eq!(slots.get(false, 1, 1), Some(0));
+        assert_eq!(slots.get(false, 1, 2), Some(0x99));
+        assert!(slots.set(false, 5, 1, 7));
+        assert_eq!(slots.get(false, 5, 1), Some(7));
+        assert_eq!(slots.get(false, 1087, 3), Some(0));
+        assert_eq!(slots.get(false, 1088, 1), None);
+        assert!(!slots.set(false, 1088, 1, 1));
+        assert!(!slots.free(false, 5));
+        assert!(slots.free(false, 1));
+        assert_eq!(slots.get(false, 1, 2), Some(0));
+        assert!(!slots.free(false, 1));
+        assert!(slots.free(false, 0));
+        assert_eq!(slots.allocate(false, 1), Some(0));
+        let allocated = (0..).map_while(|_| slots.allocate(false, 1)).collect::<Vec<_>>();
+        assert_eq!(allocated.len(), MAX_TLS - 2);
+        assert!(!allocated.contains(&16));
+        assert_eq!(allocated.last(), Some(&1087));
+        // FLS: no storage before the first set; index 0 is out of range; allocation keeps values.
+        assert_eq!(slots.get(true, 1, 1), None);
+        assert!(!slots.set(true, 0, 1, 5));
+        assert!(!slots.set(true, 4080, 1, 5));
+        assert_eq!(slots.get(true, 1, 1), None);
+        assert!(slots.set(true, 1, 1, 9));
+        assert_eq!(slots.get(true, 4000, 1), Some(0));
+        assert_eq!(slots.get(true, 0, 1), None);
+        assert_eq!(slots.get(true, 4080, 1), None);
+        assert_eq!(slots.allocate(true, 1), Some(1));
+        assert_eq!(slots.get(true, 1, 1), Some(9));
+        assert!(slots.set(true, 1, 2, 0x66));
+        assert_eq!(slots.take_fls(2, None), None);
+        assert_eq!(slots.take_fls(1, None), Some(vec![9, 0x66]));
+        assert_eq!(slots.get(true, 1, 1), Some(0));
+        assert!(slots.set(true, 1, 2, 0x77));
+        slots.retire_thread(2);
+        assert_eq!(slots.get(true, 1, 2), None);
+        assert!(slots.free(true, 1));
+        assert!(!slots.free(true, 1));
+        assert!(!slots.free(true, 0));
+        // Freeing 2 of 1..4 leaves the search starting past the chunk's used count: 5..15, then
+        // the wrap finds 2, and the next chunk starts at 16.
+        assert_eq!(
+            (0..4).map_while(|_| slots.allocate(true, 1)).collect::<Vec<_>>(),
+            [1, 2, 3, 4]
+        );
+        assert!(slots.free(true, 2));
+        assert_eq!(
+            (0..13).map_while(|_| slots.allocate(true, 1)).collect::<Vec<_>>(),
+            [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 2, 16]
+        );
+        // In the second chunk, with 9 freed, the first chunk's free index comes first.
+        assert!(slots.free(true, 9));
+        assert!(slots.free(true, 7));
+        assert_eq!(slots.allocate(true, 1), Some(7));
+        // 1..=16 except 9 are in use; 9 comes back when the first chunk is searched again.
+        let rest = (0..).map_while(|_| slots.allocate(true, 1)).collect::<Vec<_>>();
+        assert_eq!(rest[0], 9);
+        assert_eq!(rest.len(), MAX_FLS - 1 - 15);
     }
     #[test]
     fn critical_sections_track_recursive_ownership_without_stealing_a_contended_lock() {

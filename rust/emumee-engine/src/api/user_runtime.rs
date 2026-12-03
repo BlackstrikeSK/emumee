@@ -623,16 +623,18 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             value & max(engine)
         }
         Call::SlotAllocate(fiber) => {
-            if fiber && args[0] != 0 && require(engine, args[0], 1, P::EXECUTE).is_err() {
-                return Ok(fail(engine, 998));
-            }
-            let index = engine
+            // The callback is recorded unchecked: it runs only when a value is released.
+            let Some(index) = engine
                 .get_data_mut()
                 .apis
                 .user_runtime
                 .slots
-                .allocate(fiber);
-            if fiber && let Some(index) = index {
+                .allocate(fiber, thread)
+            else {
+                engine.get_data_mut().apis.last_error = 8;
+                return Ok(u32::MAX as u64);
+            };
+            if fiber {
                 engine
                     .get_data_mut()
                     .apis
@@ -640,7 +642,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                     .fls_callbacks
                     .insert(index, args[0]);
             }
-            index.map_or(u32::MAX as u64, u64::from)
+            u64::from(index)
         }
         Call::SlotFree(fiber) => {
             let index = args[0] as u32;
@@ -684,7 +686,6 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 thread,
                 args[1],
             ) {
-                engine.get_data_mut().apis.last_error = 0;
                 1
             } else {
                 fail(engine, 87)
@@ -1135,7 +1136,7 @@ mod tests {
                             .apis
                             .user_runtime
                             .slots
-                            .allocate(fiber)
+                            .allocate(fiber, 1)
                             .unwrap()
                     } else {
                         u32::MAX

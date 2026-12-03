@@ -1,5 +1,12 @@
 # Native PE session checkpoint
 
+## lstr copies and TLS/FLS slots
+
+The rebuilt release at `output/rust-pe-lstr-slots-followup-20261203/` closes 1128 contracts and leaves 1462 open.
+The new rows cover kernel32 `lstrcpyA/W`, `lstrcpynA/W` and `lstrcatA/W` over protected
+pages, and the kernel32 TLS and FLS slot functions, measured against the installed x86
+and x64 libraries.
+
 ## Command-line splitting, privilege lookups and CRT random
 
 The rebuilt release at `output/rust-pe-argv-privileges-followup-20261203/` closes 1098 contracts and leaves 1492 open.

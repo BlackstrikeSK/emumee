@@ -156,12 +156,14 @@ pub fn user_runtime_probe(arch: Architecture, kind: UserRuntimeFixture) -> Vec<u
                 expect(&mut c, 0);
                 call(&mut c, wide, base, f, &[M(saved)]);
                 expect(&mut c, 1);
+                // A freed in-range index still reads, as zero, and succeeds.
                 call(&mut c, wide, base, g, &[M(saved)]);
                 expect(&mut c, 0);
                 call(&mut c, wide, base, 5, &[]);
-                expect(&mut c, 87);
-                call(&mut c, wide, base, a, if a == 0 { &[] } else { &[V(0)] });
                 expect(&mut c, 0);
+                // TLS index 0 is held by the system and FLS index 0 is never used.
+                call(&mut c, wide, base, a, if a == 0 { &[] } else { &[V(0)] });
+                expect(&mut c, 1);
                 call(&mut c, wide, base, g, &[M(saved)]);
                 expect(&mut c, 0);
             }

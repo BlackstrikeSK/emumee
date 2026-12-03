@@ -72,6 +72,8 @@ CHECKERS = {
     'emumee.native-semantic.command-line.v1': 'native_pe_semantic_command_line',
     'emumee.native-semantic.privilege-lookups.v1': 'native_pe_semantic_privilege_lookups',
     'emumee.native-semantic.crt-random.v1': 'native_pe_semantic_crt_random',
+    'emumee.native-semantic.lstr-copy.v1': 'native_pe_semantic_lstr_copy',
+    'emumee.native-semantic.slots.v1': 'native_pe_semantic_slots',
 }
 
 

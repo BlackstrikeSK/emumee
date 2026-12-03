@@ -139,7 +139,7 @@ fn m4_process_teb_identity_tls_and_last_error_are_independent() {
             root.bytes.extend([0x48, 0x83, 0xec, 0x20]);
         }
         root.call(2, &[]);
-        root.expect(0);
+        root.expect(1);
         root.store(slot);
         root.call(3, &[M(slot), V(777)]);
         root.expect(1);
@@ -203,10 +203,10 @@ fn m4_process_teb_identity_tls_and_last_error_are_independent() {
             child.expect(value);
         }
         child.call(2, &[]);
+        child.expect(1);
+        child.call(4, &[V(1)]);
         child.expect(0);
-        child.call(4, &[V(0)]);
-        child.expect(0);
-        child.call(3, &[V(0), V(999)]);
+        child.call(3, &[V(1), V(999)]);
         child.expect(1);
         child.call(5, &[V(222)]);
         child.epilogue(42, 0);

@@ -364,3 +364,143 @@ fn frozen_wide_search_compare_and_lead_byte_match_every_module_identity() {
         );
     }
 }
+
+/// The probe arena: page 0 RW, page 1 no access, page 2 read-only and page 3
+/// RW, every byte 'X' unless a case writes text.
+const ARENA: u64 = 0x10000;
+const PAGE: u64 = 0x1000;
+fn guarded_arena(architecture: Architecture) -> crate::NativeEngine {
+    let mut engine = crate::new_engine(architecture).unwrap();
+    engine.mem_map(ARENA, 4 * PAGE, Prot::READ | Prot::WRITE).unwrap();
+    engine.mem_write(ARENA, &vec![b'X'; 4 * PAGE as usize]).unwrap();
+    for (page, permission) in [(0, P::RW), (1, P::NONE), (2, P::READ), (3, P::RW)] {
+        engine
+            .get_data_mut()
+            .apis
+            .memory
+            .map(ARENA + page * PAGE, PAGE, permission, Some(4), "guarded copy arena")
+            .unwrap();
+    }
+    engine
+}
+fn put_text(engine: &mut Unicorn<Trace>, at: u64, step: u64, text: &str, terminate: bool) {
+    let mut bytes = vec![];
+    for unit in text.bytes().chain(terminate.then_some(0)) {
+        bytes.extend(&u64::from(unit).to_le_bytes()[..step as usize]);
+    }
+    engine.mem_write(at, &bytes).unwrap();
+}
+
+/// Results and destination windows measured from the installed kernel32
+/// through the probe in output/rust-pe-lstr-copy-20261203.
+#[test]
+fn guarded_string_copies_match_the_installed_library() {
+    let cases = [
+        ("lstrcpyA", Architecture::X86, "rw", "short", 0, Some(0), "616263005858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpyA", Architecture::X64, "rw", "short", 0, Some(0), "616263005858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpyW", Architecture::X86, "rw", "edge", 0, None, "750076007700780079007a00585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpyW", Architecture::X64, "rw", "edge", 0, None, "750076007700780079007a00585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpyA", Architecture::X86, "edge", "long", 0, None, "585858583031323358585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpyA", Architecture::X64, "edge", "long", 0, None, "585858583031323358585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpyW", Architecture::X86, "ro", "short", 0, None, "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpyW", Architecture::X64, "ro", "short", 0, None, "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpyA", Architecture::X86, "null", "short", 0, None, "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpyA", Architecture::X64, "null", "short", 0, None, "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpyA", Architecture::X86, "rw", "null", 0, None, "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpyA", Architecture::X64, "rw", "null", 0, None, "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynA", Architecture::X86, "rw", "short", 0, Some(0), "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynA", Architecture::X64, "rw", "short", 0, Some(0), "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynA", Architecture::X86, "rw", "null", 0, Some(0), "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynA", Architecture::X64, "rw", "null", 0, Some(0), "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynA", Architecture::X86, "rw", "null", 1, None, "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynA", Architecture::X64, "rw", "null", 1, None, "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynA", Architecture::X86, "rw", "long", 5, Some(0), "303132330058585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynA", Architecture::X64, "rw", "long", 5, Some(0), "303132330058585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynW", Architecture::X86, "rw", "long", -1, Some(0), "30003100320033003400350036003700380039006100620063006400650066006700680069006a006b006c006d006e00"),
+        ("lstrcpynW", Architecture::X64, "rw", "long", -1, Some(0), "30003100320033003400350036003700380039006100620063006400650066006700680069006a006b006c006d006e00"),
+        ("lstrcpynA", Architecture::X86, "rw", "edge", 5, Some(0), "757677780058585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynA", Architecture::X64, "rw", "edge", 5, Some(0), "757677780058585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynA", Architecture::X86, "edge", "long", 5, None, "585858583031323358585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynA", Architecture::X64, "edge", "long", 5, None, "585858583031323358585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynW", Architecture::X86, "edge", "long", 4, Some(0), "585858585858585830003100320000005858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcpynW", Architecture::X64, "edge", "long", 4, Some(0), "585858585858585830003100320000005858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatA", Architecture::X86, "prefix", "short", 0, Some(0), "707161626300585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatA", Architecture::X64, "prefix", "short", 0, Some(0), "707161626300585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatW", Architecture::X86, "prefix", "long", 0, Some(0), "7000710030003100320033003400350036003700380039006100620063006400650066006700680069006a006b006c00"),
+        ("lstrcatW", Architecture::X64, "prefix", "long", 0, Some(0), "7000710030003100320033003400350036003700380039006100620063006400650066006700680069006a006b006c00"),
+        ("lstrcatA", Architecture::X86, "rw", "short", 0, None, "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatA", Architecture::X64, "rw", "short", 0, None, "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatA", Architecture::X86, "prefix", "null", 0, None, "707100585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatA", Architecture::X64, "prefix", "null", 0, None, "707100585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatA", Architecture::X86, "prefix", "edge", 0, None, "707100585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatA", Architecture::X64, "prefix", "edge", 0, None, "707175767778797a58585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatA", Architecture::X86, "prefix", "self", 0, Some(0), "707170717058585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatA", Architecture::X64, "prefix", "self", 0, None, "707170717071707170717071707170717071707170717071707170717071707170717071707170717071707170717071"),
+        ("lstrcatW", Architecture::X86, "ro", "short", 0, Some(0), "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatW", Architecture::X64, "ro", "short", 0, None, "585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatA", Architecture::X86, "edgeprefix", "short", 0, None, "585858587071005858585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatA", Architecture::X64, "edgeprefix", "short", 0, None, "585858587071616258585858585858585858585858585858585858585858585858585858585858585858585858585858"),
+        ("lstrcatA", Architecture::X86, "at7", "long", 100, None, "585858585858585858585858585858585858585858585858585858585858585858585858585858585870713031323358"),
+        ("lstrcatA", Architecture::X64, "at7", "long", 100, None, "585858585858585858585858585858585858585858585858585858585858585858585858585858585870713031323334"),
+        ("lstrcatW", Architecture::X86, "at5", "long", 100, None, "585858585858585858585858585858585858585858585858585858585858585858585858585870007100300031005858"),
+        ("lstrcatW", Architecture::X64, "at5", "long", 100, None, "585858585858585858585858585858585858585858585858585858585858585858585858585870007100300031003200"),
+        ("lstrcatA", Architecture::X86, "at10", "len5", 0, Some(0), "585858585858585858585858585858585858585858585858585858585858585858585858585870714142434445005858"),
+        ("lstrcatA", Architecture::X64, "at10", "len5", 0, Some(0), "585858585858585858585858585858585858585858585858585858585858585858585858585870714142434445005858"),
+        ("lstrcatW", Architecture::X86, "at9", "len6", 0, Some(0), "585858585858585858585858585858585858585858585858585858585858700071004100420043004400450046000000"),
+        ("lstrcatW", Architecture::X64, "at9", "len6", 0, Some(0), "585858585858585858585858585858585858585858585858585858585858700071004100420043004400450046000000"),
+    ];
+    for (export, architecture, dst_kind, src_kind, count, result, window) in cases {
+        let mut engine = guarded_arena(architecture);
+        let step = if export.ends_with('W') { 2 } else { 1 };
+        let destination = match dst_kind {
+            "null" => 0,
+            "rw" | "prefix" => ARENA + 0x100,
+            "ro" => ARENA + 2 * PAGE,
+            "edge" | "edgeprefix" => ARENA + PAGE - 4 * step,
+            at => ARENA + PAGE - at[2..].parse::<u64>().unwrap() * step,
+        };
+        if dst_kind.contains("prefix") || dst_kind.starts_with("at") {
+            put_text(&mut engine, destination, step, "pq", true);
+        }
+        let source = match src_kind {
+            "null" => 0,
+            "short" => {
+                put_text(&mut engine, ARENA + 3 * PAGE, step, "abc", true);
+                ARENA + 3 * PAGE
+            }
+            "long" => {
+                let text = "0123456789abcdefghijklmnopqrstuvwxyzABCD";
+                put_text(&mut engine, ARENA + 3 * PAGE, step, text, true);
+                ARENA + 3 * PAGE
+            }
+            "edge" => {
+                put_text(&mut engine, ARENA + PAGE - 6 * step, step, "uvwxyz", false);
+                ARENA + PAGE - 6 * step
+            }
+            "self" => destination,
+            length => {
+                let letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+                let length = length[3..].parse::<usize>().unwrap();
+                put_text(&mut engine, ARENA + 3 * PAGE, step, &letters[..length], true);
+                ARENA + 3 * PAGE
+            }
+        };
+        engine.get_data_mut().apis.last_error = 0x0BAD_F00D;
+        let (call, _, _, _) = definition("kernel32", export).unwrap();
+        let actual = invoke(&mut engine, &[destination, source, count as u32 as u64], call).unwrap();
+        let label = format!("{export} {architecture:?} {dst_kind} {src_kind} {count}");
+        assert_eq!(actual, result.map_or(0, |offset| destination + offset), "{label}");
+        assert_eq!(engine.get_data().apis.last_error, 0x0BAD_F00D, "{label}");
+        let start = if dst_kind.starts_with("edge") {
+            ARENA + PAGE - 8 * step
+        } else if dst_kind.starts_with("at") {
+            ARENA + PAGE - 48
+        } else if destination == 0 {
+            ARENA + 0x100
+        } else {
+            destination
+        };
+        assert_eq!(engine.mem_read_as_vec(start, 48).unwrap(), hex(window), "{label}");
+        assert!(engine.get_data().apis.winstrings.is_empty(), "{label}");
+    }
+}

@@ -299,6 +299,155 @@ fn text(engine: &Unicorn<Trace>, at: u64, count: i32, wide: bool) -> Option<Stri
         CodePage::Ansi1252.decode(&b)
     }
 }
+/// Units a guarded string copy may visit before the model stops walking guest
+/// memory. Windows has no such bound; only a self-overlapping copy through a
+/// very large writable region reaches it.
+const COPY_LIMIT: u64 = 1 << 24;
+/// How a structured-exception-guarded string copy ended.
+#[derive(Debug, PartialEq, Eq)]
+enum Guarded {
+    Done,
+    Fault,
+    Bound,
+}
+fn guarded_result(engine: &mut Unicorn<Trace>, outcome: Guarded, name: &str, destination: u64) -> u64 {
+    match outcome {
+        Guarded::Done => destination,
+        Guarded::Fault => 0,
+        Guarded::Bound => unsupported(engine, &format!("{name}: copy exceeds bounded work"), 0),
+    }
+}
+/// One readable code unit of `step` bytes, or None where Windows would fault.
+fn guarded_unit(engine: &Unicorn<Trace>, at: Option<u64>, step: u64) -> Option<u64> {
+    let at = at?;
+    if !accessible(engine, at, step as usize, P::READ) {
+        return None;
+    }
+    let bytes = read(engine, at, step).ok()?;
+    Some(bytes.iter().rev().fold(0, |value, byte| value << 8 | u64::from(*byte)))
+}
+/// Store bytes where the guest may write them; false where Windows would fault.
+fn guarded_store(engine: &mut Unicorn<Trace>, at: Option<u64>, bytes: &[u8]) -> Result<bool> {
+    let Some(at) = at else {
+        return Ok(false);
+    };
+    if !accessible(engine, at, bytes.len(), P::WRITE) {
+        return Ok(false);
+    }
+    crate::cpu::write(engine, at, bytes)?;
+    Ok(true)
+}
+fn unit_at(base: u64, index: u64, step: u64) -> Option<u64> {
+    base.checked_add(index.checked_mul(step)?)
+}
+fn unit_bytes(unit: u64, step: u64) -> Vec<u8> {
+    unit.to_le_bytes()[..step as usize].to_vec()
+}
+/// lstrcpy: read each unit and write it before reading the next, through the
+/// terminator.
+fn copy_units(engine: &mut Unicorn<Trace>, destination: u64, source: u64, step: u64) -> Result<Guarded> {
+    for index in 0..COPY_LIMIT {
+        let Some(unit) = guarded_unit(engine, unit_at(source, index, step), step) else {
+            return Ok(Guarded::Fault);
+        };
+        if !guarded_store(engine, unit_at(destination, index, step), &unit_bytes(unit, step))? {
+            return Ok(Guarded::Fault);
+        }
+        if unit == 0 {
+            return Ok(Guarded::Done);
+        }
+    }
+    Ok(Guarded::Bound)
+}
+/// lstrcpyn: a zero count returns at once. Otherwise up to `count` units are
+/// copied while the source lasts; a full count steps back one unit, so the
+/// terminator replaces the last unit written. A negative count is a large
+/// unsigned one.
+fn copy_bounded(
+    engine: &mut Unicorn<Trace>,
+    destination: u64,
+    source: u64,
+    step: u64,
+    count: u32,
+) -> Result<Guarded> {
+    let mut remaining = u64::from(count);
+    if remaining == 0 {
+        return Ok(Guarded::Done);
+    }
+    let mut index = 0;
+    while remaining != 0 {
+        if index >= COPY_LIMIT {
+            return Ok(Guarded::Bound);
+        }
+        let Some(unit) = guarded_unit(engine, unit_at(source, index, step), step) else {
+            return Ok(Guarded::Fault);
+        };
+        if unit == 0 {
+            break;
+        }
+        if !guarded_store(engine, unit_at(destination, index, step), &unit_bytes(unit, step))? {
+            return Ok(Guarded::Fault);
+        }
+        index += 1;
+        remaining -= 1;
+    }
+    if remaining == 0 {
+        index -= 1;
+    }
+    let stored = guarded_store(engine, unit_at(destination, index, step), &unit_bytes(0, step))?;
+    Ok(if stored { Guarded::Done } else { Guarded::Fault })
+}
+/// The length of a guest string in units, or how the walk ended.
+fn guarded_length(engine: &Unicorn<Trace>, at: u64, step: u64) -> std::result::Result<u64, Guarded> {
+    for index in 0..COPY_LIMIT {
+        match guarded_unit(engine, unit_at(at, index, step), step) {
+            None => return Err(Guarded::Fault),
+            Some(0) => return Ok(index),
+            Some(_) => {}
+        }
+    }
+    Err(Guarded::Bound)
+}
+/// lstrcat finds the destination's terminator first. The x64 library then
+/// copies like lstrcpy. The x86 library measures the source as well and moves
+/// that many units plus the terminator as a memory copy: whole 4-byte blocks,
+/// each written only when all of it is writable, then the remaining bytes one
+/// at a time. Both read an overlapping source as it is overwritten.
+fn concatenate(
+    engine: &mut Unicorn<Trace>,
+    destination: u64,
+    source: u64,
+    step: u64,
+    x86: bool,
+) -> Result<Guarded> {
+    let length = match guarded_length(engine, destination, step) {
+        Ok(length) => length,
+        Err(outcome) => return Ok(outcome),
+    };
+    let Some(start) = unit_at(destination, length, step) else {
+        return Ok(Guarded::Fault);
+    };
+    if !x86 {
+        return copy_units(engine, start, source, step);
+    }
+    let count = match guarded_length(engine, source, step) {
+        Ok(count) => count,
+        Err(outcome) => return Ok(outcome),
+    };
+    let total = (count + 1) * step;
+    let mut offset = 0;
+    while offset < total {
+        let size = if total - offset >= 4 { 4 } else { 1 };
+        let Some(block) = guarded_unit(engine, source.checked_add(offset), size) else {
+            return Ok(Guarded::Fault);
+        };
+        if !guarded_store(engine, start.checked_add(offset), &unit_bytes(block, size))? {
+            return Ok(Guarded::Fault);
+        }
+        offset += size;
+    }
+    Ok(Guarded::Done)
+}
 pub(super) fn unsupported<T>(engine: &mut Unicorn<Trace>, reason: &str, value: T) -> T {
     let state = &mut engine.get_data_mut().apis.winstrings;
     if state.len() < 1024 && !state.iter().any(|s| s == reason) {
@@ -780,41 +929,24 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             engine.get_data_mut().apis.last_error = 0;
             0
         }
-        // lstrcat/lstrcpy/lstrcpyn return the destination, or null when either
-        // string is unreadable or the copy would leave the profile's bound.
+        // lstrcat, lstrcpy and lstrcpyn copy inside a structured exception
+        // handler: a fault returns null and keeps what was already written,
+        // and none of them touches the last error.
         Call::Concat(wide) => {
             let step = if wide { 2 } else { 1 };
-            let (Some(destination), Some(source)) = (
-                raw(engine, args[0], -1, wide),
-                raw(engine, args[1], -1, wide),
-            ) else {
-                return Ok(fail(engine, 87));
-            };
-            if destination.len() + source.len() > LIMIT * step {
-                return Ok(fail(engine, 87));
-            }
-            let mut bytes = source;
-            bytes.extend(std::iter::repeat_n(0, step));
-            put(engine, args[0] + destination.len() as u64, &bytes)?;
-            args[0]
+            let x86 = engine.get_data().architecture.width() == 4;
+            let outcome = concatenate(engine, args[0], args[1], step, x86)?;
+            guarded_result(engine, outcome, "lstrcat", args[0])
         }
         Call::Copy { wide, bounded } => {
             let step = if wide { 2 } else { 1 };
-            if bounded && (args[2] == 0 || args[2] > LIMIT as u64) {
-                return Ok(fail(engine, 87));
-            }
-            let Some(source) = raw(engine, args[1], -1, wide) else {
-                return Ok(fail(engine, 87));
-            };
-            let keep = if bounded {
-                source.len().min((args[2] as usize - 1) * step)
+            let outcome = if bounded {
+                copy_bounded(engine, args[0], args[1], step, args[2] as u32)?
             } else {
-                source.len()
+                copy_units(engine, args[0], args[1], step)?
             };
-            let mut bytes = source[..keep].to_vec();
-            bytes.extend(std::iter::repeat_n(0, step));
-            put(engine, args[0], &bytes)?;
-            args[0]
+            let name = if bounded { "lstrcpyn" } else { "lstrcpy" };
+            guarded_result(engine, outcome, name, args[0])
         }
         // Ordinal comparison over code units, folded for the i spellings. The
         // frozen reference reports only equality; the sign is the real contract.

@@ -7,7 +7,8 @@
 //! folders come from the persona and the process environment, so they are the
 //! same on every run.
 use super::*;
-use emumee_core::persona::KnownFolder;
+use anyhow::Context;
+use emumee_core::persona::{Encoding, KnownFolder};
 
 /// The persona process the user profile belongs to, matching `api/persona.rs`.
 const OWNER: u64 = 1024;
@@ -277,111 +278,209 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
     }
 }
 
-/// `CommandLineToArgv`: split per the documented quoting and backslash rules,
-/// then publish a pointer array followed by the argument strings.
+/// The longest command line, in code units, the model reads. Windows accepts any
+/// NUL-terminated length; a longer guest string stops the run instead of being cut.
+const MAX_COMMAND_LINE: u64 = 0x8000;
+
+/// `CommandLineToArgv`: split the line by the rules measured on the installed
+/// shell32, then return one `LocalAlloc` block holding `argc + 1` pointers (the
+/// last is NULL) followed by the NUL-terminated arguments in order, as Windows
+/// lays it out. The caller releases the block with `LocalFree`.
+///
+/// shell32 exports only the wide form; `CommandLineToArgvA` applies the same
+/// rules to ANSI bytes and reports the image path in the ANSI code page.
 fn command_line_to_argv(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) -> Result<u64> {
-    let line = optional_text(engine, args[0], wide)?;
-    let argv = split_command_line(&line, || {
-        engine
-            .get_data()
-            .apis
-            .modules
-            .primary()
-            .map(|module| module.name.clone())
-            .unwrap_or_default()
-    });
+    // A null count pointer fails before the line is read, so a null line then
+    // does not fault.
+    if args[1] == 0 {
+        engine.get_data_mut().apis.last_error = 87;
+        return Ok(0);
+    }
+    let line = command_line_units(engine, args[0], wide)?;
+    let argv = if line.is_empty() {
+        // An empty line yields the full path of the process image alone.
+        vec![image_units(engine, wide)]
+    } else {
+        split_command_line(&line)
+    };
+    let unit = if wide { 2 } else { 1 };
     let width = ptr_width(engine);
-    let encoded: Vec<Vec<u8>> = argv.iter().map(|a| encode(a, wide)).collect();
-    let table = argv.len() as u64 * width;
-    let total = table + encoded.iter().map(|e| e.len() as u64).sum::<u64>();
-    let block = heap::alloc(engine, total.max(width))?;
-    let mut cursor = block + table;
-    for (index, bytes) in encoded.iter().enumerate() {
-        write_pointer(engine, block + index as u64 * width, cursor)?;
-        put(engine, cursor, bytes)?;
-        cursor += bytes.len() as u64;
+    let table = (argv.len() as u64 + 1) * width;
+    let total = table + argv.iter().map(|a| (a.len() as u64 + 1) * unit).sum::<u64>();
+    let block = heap::alloc(engine, total)?;
+    if block == 0 {
+        engine.get_data_mut().apis.last_error = 8;
+        return Ok(0);
     }
-    if args[1] != 0 {
-        put(engine, args[1], &(argv.len() as u32).to_le_bytes())?;
+    // The pointer table (its last slot stays NULL), then the strings in order.
+    let mut image = vec![0u8; table as usize];
+    for (index, item) in argv.iter().enumerate() {
+        let pointer = block + image.len() as u64;
+        let at = index * width as usize;
+        image[at..at + width as usize].copy_from_slice(&pointer.to_le_bytes()[..width as usize]);
+        for &code in item {
+            if wide {
+                image.extend(code.to_le_bytes());
+            } else {
+                image.push(code as u8);
+            }
+        }
+        image.extend(std::iter::repeat_n(0, unit as usize));
     }
+    put(engine, block, &image)?;
+    put(engine, args[1], &(argv.len() as u32).to_le_bytes())?;
+    // Windows clears the last error on success.
+    engine.get_data_mut().apis.last_error = 0;
     Ok(block)
 }
 
-/// The documented `CommandLineToArgvW` rules: `argv[0]` takes no escapes, and
-/// elsewhere `2n` backslashes before a quote are `n` backslashes plus a quote
-/// toggle while `2n+1` are `n` backslashes plus a literal quote.
-fn split_command_line(line: &str, module: impl Fn() -> String) -> Vec<String> {
-    if line.trim().is_empty() {
-        // An empty command line yields the image name alone.
-        return vec![module()];
-    }
-    let chars: Vec<char> = line.chars().collect();
-    let mut index = 0;
-    let mut argv = Vec::new();
-
-    // argv[0]: a quoted run, otherwise up to the first whitespace.
-    let mut first = String::new();
-    if chars.get(index) == Some(&'"') {
-        index += 1;
-        while index < chars.len() && chars[index] != '"' {
-            first.push(chars[index]);
-            index += 1;
+/// Read a NUL-terminated guest string as code units; a null or unreadable
+/// pointer faults on the first unit, as the native read does.
+fn command_line_units(engine: &Unicorn<Trace>, address: u64, wide: bool) -> Result<Vec<u16>> {
+    let unit = if wide { 2 } else { 1 };
+    let mut units = Vec::new();
+    for index in 0..=MAX_COMMAND_LINE {
+        let at = address
+            .checked_add(index * unit)
+            .context("Guest command-line pointer overflow")?;
+        let raw = read(engine, at, unit)?;
+        let code = if wide {
+            u16::from_le_bytes([raw[0], raw[1]])
+        } else {
+            raw[0] as u16
+        };
+        if code == 0 {
+            return Ok(units);
         }
-        index += 1; // closing quote
+        units.push(code);
+    }
+    bail!("CommandLineToArgv input exceeds the modeled {MAX_COMMAND_LINE}-unit bound")
+}
+
+/// The process image path, as `GetModuleFileName(NULL)` reports it.
+fn image_units(engine: &Unicorn<Trace>, wide: bool) -> Vec<u16> {
+    let modules = &engine.get_data().apis.modules;
+    let path = modules
+        .primary()
+        .map(|module| {
+            module
+                .provenance()
+                .map(|p| p.guest_path.clone())
+                .unwrap_or_else(|| module.name.clone())
+        })
+        .unwrap_or_default();
+    if wide {
+        path.encode_utf16().collect()
     } else {
-        while index < chars.len() && !chars[index].is_whitespace() {
-            first.push(chars[index]);
-            index += 1;
-        }
+        Encoding::Cp1252
+            .encode(&path, false)
+            .into_iter()
+            .map(u16::from)
+            .collect()
     }
-    argv.push(first);
+}
 
-    loop {
-        while index < chars.len() && chars[index].is_whitespace() {
+const SPACE: u16 = b' ' as u16;
+const TAB: u16 = b'\t' as u16;
+const QUOTE: u16 = b'"' as u16;
+const BACKSLASH: u16 = b'\\' as u16;
+
+fn blank(code: u16) -> bool {
+    code == SPACE || code == TAB
+}
+
+/// Split a non-empty command line as the installed shell32 does (differential
+/// fuzzing against the x86 and x64 libraries found no difference):
+///
+/// - `argv[0]` takes no escapes. A leading quote runs to the next quote; the
+///   character after it starts the next argument. Otherwise it runs to the
+///   first unit at or below a space, and that one unit is consumed whatever it
+///   is. Blanks (space and tab only) then separate the later arguments.
+/// - Later arguments: `2n` backslashes before a quote are `n` backslashes and a
+///   quote toggle, `2n+1` are `n` backslashes and a literal quote. In a run of
+///   quotes, every third quote counts as a literal quote, and a count of two
+///   resets to unquoted.
+fn split_command_line(line: &[u16]) -> Vec<Vec<u16>> {
+    let n = line.len();
+    let mut index = 0;
+    let mut first = Vec::new();
+    if line[0] == QUOTE {
+        index = 1;
+        while index < n && line[index] != QUOTE {
+            first.push(line[index]);
             index += 1;
         }
-        if index >= chars.len() {
-            break;
-        }
-        let mut current = String::new();
-        let mut quoted = false;
-        while index < chars.len() {
-            if !quoted && chars[index].is_whitespace() {
-                break;
-            }
-            if chars[index] == '\\' {
-                let mut slashes = 0;
-                while chars.get(index) == Some(&'\\') {
-                    slashes += 1;
-                    index += 1;
-                }
-                if chars.get(index) == Some(&'"') {
-                    for _ in 0..slashes / 2 {
-                        current.push('\\');
-                    }
-                    if slashes % 2 == 1 {
-                        current.push('"');
-                    } else {
-                        quoted = !quoted;
-                    }
-                    index += 1;
-                } else {
-                    for _ in 0..slashes {
-                        current.push('\\');
-                    }
-                }
-                continue;
-            }
-            if chars[index] == '"' {
-                quoted = !quoted;
-                index += 1;
-                continue;
-            }
-            current.push(chars[index]);
+        if index < n {
             index += 1;
         }
-        argv.push(current);
+    } else {
+        while index < n && line[index] > SPACE {
+            first.push(line[index]);
+            index += 1;
+        }
+        if index < n {
+            index += 1;
+        }
     }
+    let mut argv = vec![first];
+    while index < n && blank(line[index]) {
+        index += 1;
+    }
+    if index >= n {
+        return argv;
+    }
+    let mut current = Vec::new();
+    let mut quotes = 0u32;
+    let mut slashes = 0usize;
+    while index < n {
+        let code = line[index];
+        if blank(code) && quotes == 0 {
+            argv.push(std::mem::take(&mut current));
+            slashes = 0;
+            while index < n && blank(line[index]) {
+                index += 1;
+            }
+            if index >= n {
+                return argv;
+            }
+            continue;
+        }
+        match code {
+            BACKSLASH => {
+                current.push(code);
+                slashes += 1;
+                index += 1;
+            }
+            QUOTE => {
+                if slashes % 2 == 0 {
+                    current.truncate(current.len() - slashes / 2);
+                    quotes += 1;
+                } else {
+                    current.truncate(current.len() - (slashes / 2 + 1));
+                    current.push(QUOTE);
+                }
+                slashes = 0;
+                index += 1;
+                while index < n && line[index] == QUOTE {
+                    quotes += 1;
+                    if quotes == 3 {
+                        current.push(QUOTE);
+                        quotes = 0;
+                    }
+                    index += 1;
+                }
+                if quotes == 2 {
+                    quotes = 0;
+                }
+            }
+            _ => {
+                current.push(code);
+                slashes = 0;
+                index += 1;
+            }
+        }
+    }
+    argv.push(current);
     argv
 }
 
@@ -390,26 +489,45 @@ mod tests {
     use super::*;
 
     fn split(line: &str) -> Vec<String> {
-        split_command_line(line, || "sample.exe".into())
+        let units: Vec<u16> = line.encode_utf16().collect();
+        split_command_line(&units)
+            .iter()
+            .map(|item| String::from_utf16(item).unwrap())
+            .collect()
     }
 
+    /// Vectors measured on the installed x86 and x64 shell32.
     #[test]
-    fn command_line_splitting_follows_the_documented_rules() {
-        assert_eq!(split(""), vec!["sample.exe"]);
-        assert_eq!(split("prog.exe one two"), vec!["prog.exe", "one", "two"]);
-        // argv[0] in quotes keeps its spaces and takes no escapes.
-        assert_eq!(
-            split("\"C:\\Program Files\\a.exe\" arg"),
-            vec![r"C:\Program Files\a.exe", "arg"]
-        );
-        // A quoted later argument keeps its spaces.
-        assert_eq!(split("p.exe \"two words\""), vec!["p.exe", "two words"]);
-        // 2n backslashes before a quote: n backslashes and a quote toggle.
-        assert_eq!(split(r#"p.exe a\\"b c"#), vec!["p.exe", r"a\b c"]);
-        // 2n+1 backslashes before a quote: n backslashes and a literal quote.
-        assert_eq!(split(r#"p.exe a\"b"#), vec!["p.exe", "a\"b"]);
-        // Plain backslashes stay literal.
-        assert_eq!(split(r"p.exe C:\dir\file"), vec!["p.exe", r"C:\dir\file"]);
+    fn command_line_splitting_matches_the_installed_shell32() {
+        let cases: &[(&str, &[&str])] = &[
+            ("a b", &["a", "b"]),
+            ("  a b", &["", "a", "b"]),
+            ("\"a b\"c d", &["a b", "c", "d"]),
+            ("a\"b c\"d e", &["a\"b", "cd e"]),
+            (r#"x a\"b"#, &["x", "a\"b"]),
+            (r#"x a\\"b c""#, &["x", r"a\b c"]),
+            ("x \"a\"\"b\"", &["x", "a\"b"]),
+            ("x \"a\"\"\"b\"", &["x", "a\"b"]),
+            ("x a\tb\nc\u{b}d\u{3000}e\u{a0}f", &["x", "a", "b\nc\u{b}d\u{3000}e\u{a0}f"]),
+            ("\t x", &["", "x"]),
+            ("x \"\"", &["x", ""]),
+            ("x \"", &["x", ""]),
+            (r#"x a\\\"b"#, &["x", r#"a\"b"#]),
+            (r#""a\"b c"#, &[r"a\", "b", "c"]),
+            ("x  ", &["x"]),
+            ("a\nb c", &["a", "b", "c"]),
+            ("\"a", &["a"]),
+            (" ", &[""]),
+            ("\u{1}Z", &["", "Z"]),
+            ("aa\nZ", &["aa", "Z"]),
+            ("\u{1f}\t\n\u{3000}a\r", &["", "\n\u{3000}a\r"]),
+            ("\u{b}\u{b}\u{1f}", &["", "\u{b}\u{1f}"]),
+            ("\u{1f}\"", &["", ""]),
+            (r"p.exe C:\dir\file", &["p.exe", r"C:\dir\file"]),
+        ];
+        for (line, expected) in cases {
+            assert_eq!(split(line), *expected, "{line:?}");
+        }
     }
 
     #[test]

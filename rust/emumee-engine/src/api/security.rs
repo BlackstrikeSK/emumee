@@ -84,13 +84,6 @@ const HELD: &[(u32, bool)] = &[
     (34, false), // SeTimeZonePrivilege
 ];
 
-fn privilege_luid(name: &str) -> Option<u32> {
-    PRIVILEGES
-        .iter()
-        .find(|(privilege, _)| privilege.eq_ignore_ascii_case(name))
-        .map(|(_, luid)| *luid)
-}
-
 fn privilege_name(luid: u32) -> Option<&'static str> {
     PRIVILEGES
         .iter()
@@ -523,56 +516,10 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
         }
         Call::LookupAccountName { wide } => lookup_account_name(engine, args, wide),
         Call::LookupAccountSid { wide } => lookup_account_sid(engine, args, wide),
-        Call::LookupPrivilegeValue { wide } => {
-            // (lpSystemName, lpName, lpLuid)
-            if args[1] == 0 || args[2] == 0 {
-                return fail(engine, ERROR_INVALID_PARAMETER);
-            }
-            let name = files::path(engine, args[1], wide)?;
-            let Some(luid) = privilege_luid(&name) else {
-                return fail(engine, ERROR_NONE_MAPPED);
-            };
-            // LUID is a 64-bit value: low part then high part.
-            write_dword(engine, args[2], luid)?;
-            write_dword(engine, args[2] + 4, 0)?;
-            succeed(engine)
-        }
-        Call::LookupPrivilegeName { wide } => {
-            // (lpSystemName, lpLuid, lpName, cchName)
-            if args[1] == 0 {
-                return fail(engine, ERROR_INVALID_PARAMETER);
-            }
-            let luid = read_dword(engine, args[1])?;
-            let high = read_dword(engine, args[1] + 4)?;
-            let Some(name) = privilege_name(luid).filter(|_| high == 0) else {
-                return fail(engine, ERROR_NONE_MAPPED);
-            };
-            match write_counted(engine, args[2], args[3], name, wide)? {
-                Ok(()) => succeed(engine),
-                Err(code) => fail(engine, code),
-            }
-        }
+        Call::LookupPrivilegeValue { wide } => lookup_privilege_value(engine, args, wide),
+        Call::LookupPrivilegeName { wide } => lookup_privilege_name(engine, args, wide),
         Call::LookupPrivilegeDisplayName { wide } => {
-            // (lpSystemName, lpName, lpDisplayName, cchDisplayName, lpLanguageId)
-            if args[1] == 0 {
-                return fail(engine, ERROR_INVALID_PARAMETER);
-            }
-            let name = files::path(engine, args[1], wide)?;
-            if privilege_luid(&name).is_none() {
-                return fail(engine, ERROR_NONE_MAPPED);
-            }
-            // The display text is the privilege's own name in this profile: no
-            // localized resource table exists to render a description from.
-            match write_counted(engine, args[2], args[3], &name, wide)? {
-                Ok(()) => {
-                    if args[4] != 0 {
-                        // Neutral language.
-                        write_dword(engine, args[4], 0)?;
-                    }
-                    succeed(engine)
-                }
-                Err(code) => fail(engine, code),
-            }
+            lookup_privilege_display_name(engine, args, wide)
         }
         Call::OpenProcessToken => {
             // (ProcessHandle, DesiredAccess, TokenHandle)
@@ -713,6 +660,256 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 Err(code) => fail(engine, code),
             }
         }
+    }
+}
+
+// Privilege lookups follow the installed x86 and x64 advapi32, which open the
+// LSA policy on the named system before anything else.
+
+const ERROR_NO_SUCH_PRIVILEGE: u32 = 1313;
+const ERROR_INVALID_COMPUTERNAME: u32 = 1210;
+const RPC_S_SERVER_UNAVAILABLE: u32 = 1722;
+const RPC_X_NULL_REF_POINTER: u32 = 1780;
+/// The loopback transport leaves ERROR_IO_PENDING behind on success.
+const ERROR_IO_PENDING: u32 = 997;
+/// The longest privilege or system name, in code units, the model reads.
+const MAX_LOOKUP_NAME: u64 = 0x8000;
+
+/// English display text for each privilege, by LUID low part, as the installed
+/// libraries answer it when no localized resource exists for the UI language.
+const PRIVILEGE_DISPLAY_NAMES: &[(u32, &str)] = &[
+    (2, "Create a token object"),
+    (3, "Replace a process level token"),
+    (4, "Lock pages in memory"),
+    (5, "Adjust memory quotas for a process"),
+    (6, "Add workstations to domain"),
+    (7, "Act as part of the operating system"),
+    (8, "Manage auditing and security log"),
+    (9, "Take ownership of files or other objects"),
+    (10, "Load and unload device drivers"),
+    (11, "Profile system performance"),
+    (12, "Change the system time"),
+    (13, "Profile single process"),
+    (14, "Increase scheduling priority"),
+    (15, "Create a pagefile"),
+    (16, "Create permanent shared objects"),
+    (17, "Back up files and directories"),
+    (18, "Restore files and directories"),
+    (19, "Shut down the system"),
+    (20, "Debug programs"),
+    (21, "Generate security audits"),
+    (22, "Modify firmware environment values"),
+    (23, "Bypass traverse checking"),
+    (24, "Force shutdown from a remote system"),
+    (25, "Remove computer from docking station"),
+    (26, "Synchronize directory service data"),
+    (27, "Enable computer and user accounts to be trusted for delegation"),
+    (28, "Perform volume maintenance tasks"),
+    (29, "Impersonate a client after authentication"),
+    (30, "Create global objects"),
+    (31, "Access Credential Manager as a trusted caller"),
+    (32, "Modify an object label"),
+    (33, "Increase a process working set"),
+    (34, "Change the time zone"),
+    (35, "Create symbolic links"),
+    (
+        36,
+        "Obtain an impersonation token for another user in the same session",
+    ),
+];
+
+fn privilege_display_name(luid: u32) -> Option<&'static str> {
+    PRIVILEGE_DISPLAY_NAMES
+        .iter()
+        .find(|(value, _)| *value == luid)
+        .map(|(_, text)| *text)
+}
+
+/// Read a NUL-terminated guest string as code units (bytes for ANSI).
+fn lookup_units(engine: &Unicorn<Trace>, address: u64, wide: bool) -> Result<Vec<u16>> {
+    let unit = if wide { 2 } else { 1 };
+    let mut units = Vec::new();
+    for index in 0..=MAX_LOOKUP_NAME {
+        let at = address
+            .checked_add(index * unit)
+            .ok_or_else(|| anyhow::anyhow!("Guest lookup name pointer overflow"))?;
+        let raw = read(engine, at, unit)?;
+        let code = if wide {
+            u16::from_le_bytes([raw[0], raw[1]])
+        } else {
+            u16::from(raw[0])
+        };
+        if code == 0 {
+            return Ok(units);
+        }
+        units.push(code);
+    }
+    bail!("Privilege lookup name exceeds the modeled {MAX_LOOKUP_NAME}-unit bound")
+}
+
+/// Windows matches privilege names with ASCII case folding only.
+fn units_match(units: &[u16], text: &str) -> bool {
+    units.len() == text.len()
+        && units.iter().zip(text.bytes()).all(|(&unit, byte)| {
+            u8::try_from(unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&byte))
+        })
+}
+
+fn privilege_from_units(units: &[u16]) -> Option<u32> {
+    PRIVILEGES
+        .iter()
+        .find(|(name, _)| units_match(units, name))
+        .map(|(_, luid)| *luid)
+}
+
+/// How the LSA policy on `lpSystemName` opens: `Ok(true)` for the loopback
+/// transport, which leaves ERROR_IO_PENDING on success, `Ok(false)` for the
+/// local machine, or the Win32 failure. The guest has no network, so every
+/// name that is neither local nor a loopback alias is an unreachable host.
+fn open_policy(engine: &Unicorn<Trace>, system: u64, wide: bool) -> Result<std::result::Result<bool, u32>> {
+    if system == 0 {
+        return Ok(Ok(false));
+    }
+    let units = lookup_units(engine, system, wide)?;
+    let backslash = u16::from(b'\\');
+    let name = match units.as_slice() {
+        [first, second, rest @ ..] if *first == backslash && *second == backslash => {
+            if rest.is_empty() {
+                return Ok(Err(ERROR_INVALID_COMPUTERNAME));
+            }
+            rest
+        }
+        other => other,
+    };
+    if name.is_empty() {
+        return Ok(Ok(false));
+    }
+    if [".", "localhost", "127.0.0.1"]
+        .iter()
+        .any(|alias| units_match(name, alias))
+    {
+        return Ok(Ok(true));
+    }
+    let host = engine
+        .get_data()
+        .apis
+        .persona
+        .model
+        .computer_name_text()
+        .to_string();
+    let bare = name.strip_suffix(&[u16::from(b'.')]).unwrap_or(name);
+    if units_match(bare, &host) {
+        return Ok(Ok(false));
+    }
+    Ok(Err(RPC_S_SERVER_UNAVAILABLE))
+}
+
+fn lookup_succeed(engine: &mut Unicorn<Trace>, loopback: bool) -> Result<u64> {
+    engine.get_data_mut().apis.last_error = if loopback {
+        ERROR_IO_PENDING
+    } else {
+        ERROR_SUCCESS
+    };
+    Ok(1)
+}
+
+/// Store `text` in a counted buffer as LookupPrivilegeName/DisplayName do: a
+/// count at or below the length stores the length plus the terminator and
+/// fails; otherwise the text and terminator are written and the count becomes
+/// the length. The count is read here, so a null count pointer faults.
+fn store_counted(
+    engine: &mut Unicorn<Trace>,
+    buffer: u64,
+    count_at: u64,
+    text: &str,
+    wide: bool,
+) -> Result<std::result::Result<(), u32>> {
+    let length = text.len() as u32;
+    let capacity = read_dword(engine, count_at)?;
+    if capacity <= length {
+        write_dword(engine, count_at, length + 1)?;
+        return Ok(Err(ERROR_INSUFFICIENT_BUFFER));
+    }
+    put(engine, buffer, &encode(text, wide))?;
+    write_dword(engine, count_at, length)?;
+    Ok(Ok(()))
+}
+
+/// `LookupPrivilegeValue(lpSystemName, lpName, lpLuid)`.
+fn lookup_privilege_value(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) -> Result<u64> {
+    let loopback = match open_policy(engine, args[0], wide)? {
+        Ok(loopback) => loopback,
+        Err(code) => return fail(engine, code),
+    };
+    let luid = if args[1] == 0 {
+        None
+    } else {
+        privilege_from_units(&lookup_units(engine, args[1], wide)?)
+    };
+    // The LUID is written either way: zero for an unknown name. A null LUID
+    // pointer faults.
+    put(engine, args[2], &u64::from(luid.unwrap_or(0)).to_le_bytes())?;
+    if luid.is_none() {
+        return fail(engine, ERROR_NO_SUCH_PRIVILEGE);
+    }
+    lookup_succeed(engine, loopback)
+}
+
+/// `LookupPrivilegeName(lpSystemName, lpLuid, lpName, cchName)`.
+fn lookup_privilege_name(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) -> Result<u64> {
+    if !wide {
+        // The ANSI form reads the count before anything else.
+        read_dword(engine, args[3])?;
+    }
+    let loopback = match open_policy(engine, args[0], wide)? {
+        Ok(loopback) => loopback,
+        Err(code) => return fail(engine, code),
+    };
+    if args[1] == 0 {
+        return fail(engine, RPC_X_NULL_REF_POINTER);
+    }
+    let low = read_dword(engine, args[1])?;
+    let high = read_dword(engine, args[1] + 4)?;
+    let Some(name) = privilege_name(low).filter(|_| high == 0) else {
+        return fail(engine, ERROR_NO_SUCH_PRIVILEGE);
+    };
+    match store_counted(engine, args[2], args[3], name, wide)? {
+        Ok(()) => lookup_succeed(engine, loopback),
+        Err(code) => fail(engine, code),
+    }
+}
+
+/// `LookupPrivilegeDisplayName(lpSystemName, lpName, lpDisplayName,
+/// cchDisplayName, lpLanguageId)`. The reported language is the calling
+/// thread's UI language, which Windows reports even when it falls back to the
+/// English text.
+fn lookup_privilege_display_name(
+    engine: &mut Unicorn<Trace>,
+    args: &[u64],
+    wide: bool,
+) -> Result<u64> {
+    if !wide {
+        // The ANSI form reads the count before anything else.
+        read_dword(engine, args[3])?;
+    }
+    let loopback = match open_policy(engine, args[0], wide)? {
+        Ok(loopback) => loopback,
+        Err(code) => return fail(engine, code),
+    };
+    let luid = if args[1] == 0 {
+        None
+    } else {
+        privilege_from_units(&lookup_units(engine, args[1], wide)?)
+    };
+    let Some(text) = luid.and_then(privilege_display_name) else {
+        return fail(engine, ERROR_NO_SUCH_PRIVILEGE);
+    };
+    let thread = crate::threads::current_id(engine);
+    let language = engine.get_data().apis.persona.thread_ui_language(thread);
+    write_dword(engine, args[4], u32::from(language))?;
+    match store_counted(engine, args[2], args[3], text, wide)? {
+        Ok(()) => lookup_succeed(engine, loopback),
+        Err(code) => fail(engine, code),
     }
 }
 
@@ -997,12 +1194,27 @@ mod tests {
 
     #[test]
     fn well_known_privilege_luids_round_trip() {
-        assert_eq!(privilege_luid("SeDebugPrivilege"), Some(20));
-        assert_eq!(privilege_luid("sedebugprivilege"), Some(20));
-        assert_eq!(privilege_luid("SeShutdownPrivilege"), Some(19));
+        let luid = |text: &str| privilege_from_units(&text.encode_utf16().collect::<Vec<u16>>());
+        assert_eq!(luid("SeDebugPrivilege"), Some(20));
+        assert_eq!(luid("sedebugprivilege"), Some(20));
+        assert_eq!(luid("SeShutdownPrivilege"), Some(19));
         assert_eq!(privilege_name(20), Some("SeDebugPrivilege"));
-        assert_eq!(privilege_luid("SeNotARealPrivilege"), None);
+        assert_eq!(luid("SeNotARealPrivilege"), None);
         assert_eq!(privilege_name(9999), None);
+    }
+
+    #[test]
+    fn privilege_names_fold_ascii_case_only() {
+        let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+        assert_eq!(privilege_from_units(&units("SEDEBUGPRIVILEGE")), Some(20));
+        assert_eq!(privilege_from_units(&units("SeDebugPr\u{131}vilege")), None);
+        assert_eq!(privilege_from_units(&units("SeDebugPrivilege ")), None);
+        assert_eq!(privilege_from_units(&units("")), None);
+        // Every privilege has display text.
+        assert_eq!(PRIVILEGES.len(), PRIVILEGE_DISPLAY_NAMES.len());
+        assert!(PRIVILEGES
+            .iter()
+            .all(|(_, luid)| privilege_display_name(*luid).is_some()));
     }
 
     #[test]

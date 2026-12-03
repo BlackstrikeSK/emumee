@@ -1,5 +1,12 @@
 # Native PE session checkpoint
 
+## Command-line splitting, privilege lookups and CRT random
+
+The rebuilt release at `output/rust-pe-argv-privileges-followup-20261203/` closes 1098 contracts and leaves 1492 open.
+The new rows cover shell32 `CommandLineToArgvA/W`, the advapi32 privilege value, name and
+display-name lookups, msvcrt `rand`, `srand` and `abs` and ntdll `RtlGetLastWin32Error`,
+measured against the installed x86 and x64 libraries.
+
 ## Winsock text addresses, network helpers and local atoms
 
 The rebuilt release at `output/rust-pe-inet-atoms-followup-20261202/` closes 1074 contracts and leaves 1516 open.

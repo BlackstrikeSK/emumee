@@ -90,6 +90,7 @@ pub(crate) fn retire_thread(engine: &mut Unicorn<Trace>, thread: u64) {
     state.user_runtime.slots.retire_thread(thread);
     state.persona.retire_thread(thread);
     state.com.retire_apartment(thread);
+    crt_misc::retire_thread(&mut state.crt_misc, thread);
 }
 pub(super) fn definition(
     architecture: Architecture,

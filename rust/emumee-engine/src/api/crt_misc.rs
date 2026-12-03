@@ -56,6 +56,11 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T)> {
 }
 #[derive(Default)]
 pub(super) struct State {
+    /// The generator state of each live thread. The Microsoft CRT keeps it in
+    /// per-thread data, so every thread starts from seed 1 and one thread's
+    /// `srand` leaves the others alone.
+    seeds: BTreeMap<u64, u32>,
+    /// The most recently stored seed of any thread, for the report.
     seed: Option<u32>,
     control: Option<u32>,
     handlers: Vec<(u32, u64)>,
@@ -87,6 +92,11 @@ pub(crate) fn report(engine: &Unicorn<Trace>) -> Option<Report> {
         scope: "Modeled CRT pseudo-random, signal, command-processor and floating-point control state only. Signal handlers are recorded, never delivered; no command processor exists.",
     })
 }
+/// A finished thread's CRT data goes with it; a later thread with the same id
+/// starts from seed 1 again.
+pub(super) fn retire_thread(state: &mut State, thread: u64) {
+    state.seeds.remove(&thread);
+}
 /// The documented Microsoft CRT generator, so a seeded guest sees the same
 /// sequence the real runtime produces. The frozen reference returns a counter.
 fn next(seed: &mut u32) -> u32 {
@@ -110,18 +120,18 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
     match call {
         Call::Literal(value) => Ok(value),
         Call::Random => {
-            let mut seed = engine
-                .get_data()
-                .apis
-                .crt_misc
-                .seed
-                .unwrap_or(1);
-            let value = next(&mut seed);
-            engine.get_data_mut().apis.crt_misc.seed = Some(seed);
+            let thread = crate::threads::current_id(engine);
+            let state = &mut engine.get_data_mut().apis.crt_misc;
+            let seed = state.seeds.entry(thread).or_insert(1);
+            let value = next(seed);
+            state.seed = Some(*seed);
             Ok(u64::from(value))
         }
         Call::Seed => {
-            engine.get_data_mut().apis.crt_misc.seed = Some(args[0] as u32);
+            let thread = crate::threads::current_id(engine);
+            let state = &mut engine.get_data_mut().apis.crt_misc;
+            state.seeds.insert(thread, args[0] as u32);
+            state.seed = Some(args[0] as u32);
             Ok(0)
         }
         // Handlers are recorded and never delivered: this profile raises no CRT

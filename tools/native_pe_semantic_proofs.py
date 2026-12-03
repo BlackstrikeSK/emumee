@@ -69,6 +69,9 @@ CHECKERS = {
     'emumee.native-semantic.inet-addresses.v1': 'native_pe_semantic_inet_addresses',
     'emumee.native-semantic.net-helpers.v1': 'native_pe_semantic_net_helpers',
     'emumee.native-semantic.local-atoms.v1': 'native_pe_semantic_local_atoms',
+    'emumee.native-semantic.command-line.v1': 'native_pe_semantic_command_line',
+    'emumee.native-semantic.privilege-lookups.v1': 'native_pe_semantic_privilege_lookups',
+    'emumee.native-semantic.crt-random.v1': 'native_pe_semantic_crt_random',
 }
 
 

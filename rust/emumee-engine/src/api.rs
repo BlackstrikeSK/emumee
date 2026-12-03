@@ -1217,6 +1217,8 @@ fn definition(architecture: Architecture, module: &str, name: &str) -> Binding {
         }
         ("kernel32" | "kernelbase", "GetCurrentProcessId") => (Model::Pid, 0, C::Stdcall, T::U32),
         ("kernel32" | "kernelbase", "GetLastError") => (Model::LastError, 0, C::Stdcall, T::U32),
+        // ntdll reads the same TEB field that GetLastError answers.
+        ("ntdll", "RtlGetLastWin32Error") => (Model::LastError, 0, C::Stdcall, T::U32),
         ("kernel32" | "kernelbase", "SetLastError") => (Model::SetError, 1, C::Stdcall, T::Void),
         ("kernel32" | "kernelbase", "Sleep") => (Model::Sleep, 1, C::Stdcall, T::U32),
         ("kernel32" | "kernelbase", "GetTickCount") => (Model::Tick32, 0, C::Stdcall, T::U32),

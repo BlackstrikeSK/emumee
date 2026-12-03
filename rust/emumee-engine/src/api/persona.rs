@@ -72,7 +72,7 @@ impl State {
             .expect("validated generated process literals");
         Ok(Self::new(model))
     }
-    fn thread_ui_language(&self, thread: u64) -> u16 {
+    pub(super) fn thread_ui_language(&self, thread: u64) -> u16 {
         self.thread_ui_languages
             .get(&thread)
             .copied()

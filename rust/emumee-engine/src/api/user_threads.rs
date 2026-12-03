@@ -210,13 +210,14 @@ pub(crate) fn query_id(engine: &Unicorn<Trace>, handle: u64) -> std::result::Res
 pub(crate) fn wait_access(
     engine: &Unicorn<Trace>,
     handles: &[u64],
+    all: bool,
 ) -> std::result::Result<(), u32> {
-    user_processes::wait_access(engine, handles)?;
+    user_processes::wait_access(engine, handles, all)?;
     let mut identities = std::collections::BTreeSet::new();
     for handle in handles {
         if engine.get_data().user_threads.handles.contains_key(handle) {
             let canonical = authority::resolve(engine, *handle, 0x100000)?;
-            if !identities.insert(canonical) {
+            if !identities.insert(canonical) && all {
                 return Err(87);
             }
         }

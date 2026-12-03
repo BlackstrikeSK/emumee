@@ -167,8 +167,8 @@ impl Dispatcher {
             _ => Err(6),
         }
     }
+    /// Releasing needs no access right: any handle to an owned mutex releases it.
     pub fn release_mutex(&mut self, handle: u64, thread: u64) -> Result<(), u32> {
-        self.access(handle, 1)?;
         match self.object_mut(handle)? {
             Object::Mutex {
                 owner, recursion, ..
@@ -230,7 +230,8 @@ impl Dispatcher {
         for handle in handles {
             if let Some(id) = self.handles.get(handle) {
                 self.access(*handle, 0x100000)?;
-                if identities.contains(id) {
+                // Two handles to one object are invalid only when every object must be signaled.
+                if all && identities.contains(id) {
                     return Err(87);
                 }
                 identities.push(*id);
@@ -248,7 +249,7 @@ impl Dispatcher {
                     Object::Semaphore { count, .. } => *count != 0,
                 });
             } else {
-                if handles.iter().filter(|h| *h == handle).count() != 1 {
+                if all && handles.iter().filter(|h| *h == handle).count() != 1 {
                     return Err(87);
                 }
                 ready.push(*external.get(handle).ok_or(6u32)?);
@@ -358,6 +359,31 @@ mod tests {
         assert_eq!(d.wait(&[a], false, 1, &e), Ok(None));
         let alias = d.duplicate(a).unwrap();
         assert_eq!(d.wait(&[a, alias], true, 1, &e), Err(87));
+        assert_eq!(d.wait(&[a, a], true, 1, &e), Err(87));
+        // Wait-any accepts the same object twice, as the installed library does.
+        d.release_semaphore(a, 1).unwrap();
+        assert_eq!(d.wait(&[b, a, alias], false, 1, &e), Ok(Some(1)));
+        assert_eq!(d.wait(&[alias, alias], false, 1, &e), Ok(None));
+    }
+    #[test]
+    fn releasing_a_mutex_needs_no_access_right() {
+        let mut d = Dispatcher::default();
+        let (h, _) = d
+            .create(
+                Object::Mutex {
+                    owner: Some(1),
+                    recursion: 1,
+                    abandoned: false,
+                },
+                None,
+            )
+            .unwrap();
+        let synchronize = d.duplicate_access(h, Some(0x100000), false).unwrap();
+        let query = d.duplicate_access(h, Some(1), false).unwrap();
+        assert_eq!(d.release_mutex(query, 1), Ok(()));
+        assert_eq!(d.release_mutex(synchronize, 1), Err(288));
+        assert_eq!(d.wait(&[synchronize], false, 1, &BTreeMap::new()), Ok(Some(0)));
+        assert_eq!(d.release_mutex(synchronize, 1), Ok(()));
     }
     #[test]
     fn dispatcher_handles_preserve_access_and_independent_flags() {

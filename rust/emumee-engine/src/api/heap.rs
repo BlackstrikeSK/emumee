@@ -1,6 +1,8 @@
 //! Apply guest heap plans; never call a host allocator or expose a host pointer.
 use super::*;
 use emumee_core::heap::{HeapError, PROCESS_HEAP, Plan};
+/// ERROR_INVALID_HANDLE: the process heap cannot be destroyed.
+const INVALID_HANDLE: u32 = 6;
 #[derive(Clone, Copy)]
 pub(super) enum Call {
     Process,
@@ -137,9 +139,15 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 args[1] as u32,
                 args[2],
             );
-            finish(engine, plan, false)
+            // A failed allocation reports ERROR_NOT_ENOUGH_MEMORY.
+            finish(engine, plan, true)
         }
         Call::Reallocate => {
+            if args[2] == 0 {
+                // Windows returns NULL for a null block and clears the last error.
+                engine.get_data_mut().apis.last_error = 0;
+                return Ok(0);
+            }
             let state = &engine.get_data().apis;
             let plan = state.heaps.reallocate(
                 &state.allocations,
@@ -149,7 +157,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 args[2],
                 args[3],
             );
-            finish(engine, plan, false)
+            finish(engine, plan, true)
         }
         Call::Free => {
             let state = &engine.get_data().apis;
@@ -163,6 +171,13 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             finish(engine, plan, true)
         }
         Call::Destroy => {
+            if args[0] == 0 {
+                return Ok(1);
+            }
+            if args[0] == PROCESS_HEAP {
+                engine.get_data_mut().apis.last_error = INVALID_HANDLE;
+                return Ok(0);
+            }
             let state = &engine.get_data().apis;
             let plan = state
                 .heaps

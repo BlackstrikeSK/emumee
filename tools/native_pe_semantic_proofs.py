@@ -76,6 +76,8 @@ CHECKERS = {
     'emumee.native-semantic.slots.v1': 'native_pe_semantic_slots',
     'emumee.native-semantic.export-misses.v1': 'native_pe_semantic_export_misses',
     'emumee.native-semantic.critical-sections.v1': 'native_pe_semantic_critical_sections',
+    'emumee.native-semantic.sync-objects.v1': 'native_pe_semantic_sync_objects',
+    'emumee.native-semantic.heap-lifecycle.v1': 'native_pe_semantic_heap_lifecycle',
 }
 
 

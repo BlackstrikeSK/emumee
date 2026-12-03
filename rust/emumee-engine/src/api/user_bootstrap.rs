@@ -249,6 +249,13 @@ pub(crate) fn initialize(
         base + PARAMETERS,
         width,
     )?;
+    // PEB.ProcessHeap: the handle GetProcessHeap returns.
+    put(
+        engine,
+        base + PEB + if wide { 0x30 } else { 0x18 },
+        emumee_core::heap::PROCESS_HEAP,
+        width,
+    )?;
     let processors = engine
         .get_data()
         .apis

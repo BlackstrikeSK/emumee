@@ -701,6 +701,7 @@ pub(crate) fn external(engine: &Unicorn<Trace>) -> BTreeMap<u64, bool> {
 pub(crate) fn wait_access(
     engine: &Unicorn<Trace>,
     handles: &[u64],
+    all: bool,
 ) -> std::result::Result<(), u32> {
-    handles::wait_access(engine, handles)
+    handles::wait_access(engine, handles, all)
 }

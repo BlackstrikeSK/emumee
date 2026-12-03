@@ -164,9 +164,11 @@ pub(super) fn external(engine: &Unicorn<Trace>) -> BTreeMap<u64, bool> {
         })
         .collect()
 }
+/// Rights for a wait. Two handles to one object are invalid only when every object must be signaled.
 pub(super) fn wait_access(
     engine: &Unicorn<Trace>,
     handles: &[u64],
+    all: bool,
 ) -> std::result::Result<(), u32> {
     let mut seen = std::collections::BTreeSet::new();
     for handle in handles {
@@ -179,11 +181,11 @@ pub(super) fn wait_access(
             if entry.access & SYNCHRONIZE == 0 {
                 return Err(5);
             }
-            if !seen.insert(entry.target) {
+            if !seen.insert(entry.target) && all {
                 return Err(87);
             }
         } else if let Some((id, _, _)) = user_threads::process_handle(engine.get_data(), *handle) {
-            if !seen.insert(Target::Thread(pid(engine), id)) {
+            if !seen.insert(Target::Thread(pid(engine), id)) && all {
                 return Err(87);
             }
         }

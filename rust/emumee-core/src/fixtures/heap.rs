@@ -186,9 +186,10 @@ pub fn heap_probe(architecture: Architecture, kind: HeapFixture) -> Vec<u8> {
                 ],
             );
             if matches!(kind, HeapFixture::InPlace) {
+                // A failed in-place reallocation reports ERROR_NOT_ENOUGH_MEMORY.
                 failure(&mut c);
                 call(&mut c, wide, base, 8, &[]);
-                expect(&mut c, 77);
+                expect(&mut c, 8);
             } else {
                 success(&mut c);
                 store(&mut c, wide, q);

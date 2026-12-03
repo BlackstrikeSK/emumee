@@ -1,5 +1,12 @@
 # Native PE session checkpoint
 
+## Sync objects, waits and heap lifecycles
+
+The rebuilt release at `output/rust-pe-sync-heap-followup-20261203/` closes 1345 contracts and leaves 1245 open.
+The new rows are the kernel32 event, mutex and semaphore functions, the single and
+multiple waits, and the Heap* lifecycle, measured by running each guest on the
+installed libraries.
+
 ## Missing export spellings and critical sections
 
 The rebuilt release at `output/rust-pe-misses-critical-followup-20261203/` closes 1301 contracts and leaves 1289 open.

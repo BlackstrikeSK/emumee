@@ -72,10 +72,8 @@ pub(super) fn security_attributes(
     } else {
         12
     };
+    // Windows ignores nLength; only the inherit flag (and descriptor) are read.
     let bytes = read(engine, address, size).map_err(|_| 998u32)?;
-    if u32::from_le_bytes(bytes[..4].try_into().unwrap()) != size as u32 {
-        return Err(87);
-    }
     let at = if size == 24 { 16 } else { 8 };
     Ok(u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) != 0)
 }
@@ -144,12 +142,17 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
                     .open(&name, &object(kind))
                 {
                     Ok(handle) => {
-                        if let Err(e) = engine
-                            .get_data_mut()
-                            .apis
-                            .user_sync
-                            .restrict(handle, args[0] as u32)
-                        {
+                        // A found object opened for no access at all is refused.
+                        let restricted = if args[0] as u32 == 0 {
+                            Err(5)
+                        } else {
+                            engine
+                                .get_data_mut()
+                                .apis
+                                .user_sync
+                                .restrict(handle, args[0] as u32)
+                        };
+                        if let Err(e) = restricted {
                             engine.get_data_mut().apis.user_sync.close(handle);
                             return Ok(fail(engine, e, 0));
                         }
@@ -237,7 +240,19 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
                     if extended { 3 } else { 2 },
                 )
             };
-            if let Err(error) = user_threads::wait_access(engine, &handles) {
+            if !many {
+                let width = engine.get_data().architecture.width();
+                let mask = if width == 8 { u64::MAX } else { u64::from(u32::MAX) };
+                // The current process and thread pseudo handles are never signaled while the caller runs.
+                if args[0] & mask == mask || args[0] & mask == mask - 1 {
+                    ensure!(
+                        timeout == 0,
+                        "Waiting on the current process or thread with a timeout is not modeled"
+                    );
+                    return Ok(0x102);
+                }
+            }
+            if let Err(error) = user_threads::wait_access(engine, &handles, all) {
                 return Ok(fail(engine, error, u32::MAX as u64));
             }
             let external = user_threads::scheduling::external(engine);

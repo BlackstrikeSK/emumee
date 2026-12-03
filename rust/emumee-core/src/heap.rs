@@ -70,12 +70,13 @@ fn noop(memory: &AddressSpace, vm: &VirtualMemory, result: u64) -> VmPlan {
 }
 impl Heaps {
     pub fn create(&mut self, flags: u32, initial: u64, maximum: u64) -> Result<u64> {
-        if flags & !(1 | 0x40000) != 0 || initial != 0 || maximum != 0 {
+        if flags & !(1 | 0x40000) != 0 || maximum != 0 {
             return Err(HeapError::Unsupported(
-                "initial/fixed arenas, exception or other create flags",
+                "fixed arenas with a maximum size, exception or other create flags",
             ));
         }
-        if self.heaps.len() >= MAX_HEAPS {
+        // A growable heap's initial commitment is only a hint, but it must fit the profile.
+        if initial > MAX_SIZE || self.heaps.len() >= MAX_HEAPS {
             return Err(HeapError::Limit);
         }
         let handle = self.next;
@@ -289,6 +290,15 @@ impl Heaps {
 mod tests {
     use super::*;
     use crate::pe::Architecture;
+    #[test]
+    fn growable_heaps_accept_an_initial_size_within_the_profile() {
+        let mut heaps = Heaps::default();
+        assert!(heaps.create(0, 0x10000, 0).is_ok());
+        assert!(heaps.create(0, MAX_SIZE, 0).is_ok());
+        assert!(matches!(heaps.create(0, MAX_SIZE + 1, 0), Err(HeapError::Limit)));
+        assert!(matches!(heaps.create(0, 0, 0x10000), Err(HeapError::Unsupported(_))));
+        assert!(matches!(heaps.create(4, 0, 0), Err(HeapError::Unsupported(_))));
+    }
     #[test]
     fn ownership_size_zero_blocks_and_destroy_are_transactional() {
         for arch in [Architecture::X86, Architecture::X64] {

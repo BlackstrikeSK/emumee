@@ -74,6 +74,8 @@ CHECKERS = {
     'emumee.native-semantic.crt-random.v1': 'native_pe_semantic_crt_random',
     'emumee.native-semantic.lstr-copy.v1': 'native_pe_semantic_lstr_copy',
     'emumee.native-semantic.slots.v1': 'native_pe_semantic_slots',
+    'emumee.native-semantic.export-misses.v1': 'native_pe_semantic_export_misses',
+    'emumee.native-semantic.critical-sections.v1': 'native_pe_semantic_critical_sections',
 }
 
 

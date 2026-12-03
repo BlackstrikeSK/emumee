@@ -142,7 +142,34 @@ pub struct CriticalSection {
     pub recursion: u32,
     pub spin: u32,
 }
+/// SpinCount of a section initialized without a usable count: the dynamic-spin flag and 2000.
+pub const DEFAULT_CRITICAL_SPIN: u32 = 0x0200_07d0;
+/// The SpinCount word `InitializeCriticalSection` (kind 0), `...AndSpinCount` (1) or `...Ex` (2) stores,
+/// or `None` when `InitializeCriticalSectionEx` fails with ERROR_INVALID_PARAMETER.
+pub fn critical_spin(kind: u8, spin: u32, flags: u32) -> Option<u32> {
+    let count = spin & 0x00ff_ffff;
+    let base = if count == 0 { DEFAULT_CRITICAL_SPIN } else { count };
+    match kind {
+        0 => Some(DEFAULT_CRITICAL_SPIN),
+        1 => Some(base),
+        _ if spin & 0xff00_0000 != 0
+            || flags & 0xe000_0000 != 0
+            || flags & 0x1100_0000 == 0x1100_0000 =>
+        {
+            None
+        }
+        // The dynamic-spin flag replaces any count; no-debug-info and resource-type flags stay set.
+        _ if flags & 0x0200_0000 != 0 => Some(DEFAULT_CRITICAL_SPIN | (flags & 0x0900_0000)),
+        _ => Some(base | (flags & 0x0900_0000)),
+    }
+}
 impl CriticalSection {
+    /// `SetCriticalSectionSpinCount`: replace the low 24 bits and return the previous count.
+    pub fn set_spin(&mut self, spin: u32) -> u32 {
+        let old = self.spin;
+        self.spin = (old & 0xff00_0000) | (spin & 0x00ff_ffff);
+        old & 0x00ff_ffff
+    }
     pub fn enter(&mut self, thread: u64) -> Result<bool, &'static str> {
         if self.owner.is_some_and(|owner| owner != thread) {
             return Ok(false);
@@ -233,6 +260,28 @@ mod tests {
         let rest = (0..).map_while(|_| slots.allocate(true, 1)).collect::<Vec<_>>();
         assert_eq!(rest[0], 9);
         assert_eq!(rest.len(), MAX_FLS - 1 - 15);
+    }
+    #[test]
+    fn critical_spin_follows_the_installed_library() {
+        assert_eq!(critical_spin(0, 0, 0), Some(DEFAULT_CRITICAL_SPIN));
+        assert_eq!(critical_spin(1, 0, 0), Some(DEFAULT_CRITICAL_SPIN));
+        assert_eq!(critical_spin(1, 0x0100_0000, 0), Some(DEFAULT_CRITICAL_SPIN));
+        assert_eq!(critical_spin(1, 0x8000_0fa0, 0), Some(0xfa0));
+        assert_eq!(critical_spin(1, u32::MAX, 0), Some(0x00ff_ffff));
+        assert_eq!(critical_spin(2, 0xfa0, 0), Some(0xfa0));
+        assert_eq!(critical_spin(2, 0, 0x0100_0000), Some(0x0300_07d0));
+        assert_eq!(critical_spin(2, 0xfa0, 0x0100_0000), Some(0x0100_0fa0));
+        assert_eq!(critical_spin(2, 0xfa0, 0x0200_0000), Some(DEFAULT_CRITICAL_SPIN));
+        assert_eq!(critical_spin(2, 0xfa0, 0x0800_0000), Some(0x0800_0fa0));
+        assert_eq!(critical_spin(2, 0xfa0, 0x0080_0001), Some(0xfa0));
+        assert_eq!(critical_spin(2, 0x0100_0000, 0), None);
+        assert_eq!(critical_spin(2, 0xfa0, 0x2000_0000), None);
+        assert_eq!(critical_spin(2, 0xfa0, 0x1100_0000), None);
+        let mut cs = CriticalSection { spin: DEFAULT_CRITICAL_SPIN, ..Default::default() };
+        assert_eq!(cs.set_spin(77), 2000);
+        assert_eq!(cs.spin, 0x0200_004d);
+        assert_eq!(cs.set_spin(0x89ab_cdef), 77);
+        assert_eq!(cs.spin, 0x02ab_cdef);
     }
     #[test]
     fn critical_sections_track_recursive_ownership_without_stealing_a_contended_lock() {

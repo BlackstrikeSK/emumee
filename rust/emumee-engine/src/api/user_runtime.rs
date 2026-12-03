@@ -3,7 +3,7 @@ use super::*;
 use anyhow::Context;
 use emumee_core::{
     persona::Encoding,
-    user_runtime::{CriticalSection, Slots},
+    user_runtime::{CriticalSection, Slots, critical_spin},
     virtual_memory as vm,
 };
 const OWNER: u64 = 1024;
@@ -339,7 +339,10 @@ fn p(bytes: &mut [u8], at: usize, value: u64, width: usize) {
 fn critical_bytes(engine: &Unicorn<Trace>, state: &CriticalSection) -> Vec<u8> {
     let w = engine.get_data().architecture.width();
     let mut b = vec![0; if w == 8 { 40 } else { 24 }];
-    b[w..w + 4].copy_from_slice(&(state.recursion as i32 - 1).to_le_bytes());
+    // DebugInfo is -1 (no debug data). LockCount is -1 when free and -2 while owned, at any depth.
+    p(&mut b, 0, u64::MAX, w);
+    let lock: i32 = if state.owner.is_some() { -2 } else { -1 };
+    b[w..w + 4].copy_from_slice(&lock.to_le_bytes());
     b[w + 4..w + 8].copy_from_slice(&state.recursion.to_le_bytes());
     p(&mut b, w + 8, state.owner.unwrap_or(0), w);
     p(&mut b, 2 * w + 8 + w, state.spin.into(), w);
@@ -711,26 +714,32 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             None => fail(engine, 87),
         },
         Call::CriticalInitialize(kind) => {
-            if kind == 2 {
-                ensure!(
-                    args[2] as u32 & !0x11000000 == 0,
-                    "Critical-section flags outside the modeled profile"
-                );
-            }
+            let flags = if kind == 2 { args[2] as u32 } else { 0 };
+            let count = if kind == 0 { 0 } else { args[1] as u32 };
+            let Some(spin) = critical_spin(kind, count, flags) else {
+                return Ok(fail(engine, 87));
+            };
+            // Static initialization leaves the words untouched and forced debug data points at a
+            // loader-heap record; neither is modeled.
             ensure!(
-                !engine
+                flags & 0x1400_0000 == 0,
+                "Critical-section static or debug-data initialization is not modeled"
+            );
+            ensure!(
+                engine
                     .get_data()
                     .apis
                     .user_runtime
                     .critical
-                    .contains_key(&args[0]),
-                "Critical section initialized twice"
+                    .get(&args[0])
+                    .is_none_or(|state| state.owner.is_none()),
+                "Reinitializing an owned critical section"
             );
             publish_critical(
                 engine,
                 args[0],
                 CriticalSection {
-                    spin: if kind == 0 { 0 } else { args[1] as u32 },
+                    spin,
                     ..Default::default()
                 },
             )?;
@@ -761,6 +770,8 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
         Call::CriticalDelete => {
             let state = critical(engine, args[0])?;
             ensure!(state.owner.is_none(), "Deleting an owned critical section");
+            let size = critical_bytes(engine, &state).len();
+            put(engine, args[0], &vec![0; size])?;
             engine
                 .get_data_mut()
                 .apis
@@ -771,8 +782,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
         }
         Call::CriticalSpin => {
             let mut state = critical(engine, args[0])?;
-            let old = state.spin;
-            state.spin = args[1] as u32;
+            let old = state.set_spin(args[1] as u32);
             publish_critical(engine, args[0], state)?;
             old.into()
         }

@@ -1,5 +1,12 @@
 # Native PE session checkpoint
 
+## Missing export spellings and critical sections
+
+The rebuilt release at `output/rust-pe-misses-critical-followup-20261203/` closes 1301 contracts and leaves 1289 open.
+The new rows are 161 frozen spellings that the installed x86 or x64 library does not
+export, proven by the Windows loader refusing each guest, and the kernel32
+critical-section functions, measured by running each guest on the installed libraries.
+
 ## lstr copies and TLS/FLS slots
 
 The rebuilt release at `output/rust-pe-lstr-slots-followup-20261203/` closes 1128 contracts and leaves 1462 open.

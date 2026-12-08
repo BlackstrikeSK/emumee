@@ -108,7 +108,8 @@ def program(case, header):
             probe.code += b'\x80\xb8' + packed(offset, 4) + bytes((byte, 0x74, 1, 0xcc))
         size = 48 if probe.wide else 28
         protection = 36 if probe.wide else 20
-        check([(saved,), destination, size], size, 0, memory=[(destination + protection, packed(2, 4))],
+        # VirtualQuery leaves the last error alone, as on Windows.
+        check([(saved,), destination, size], size, memory=[(destination + protection, packed(2, 4))],
               slot=3)
         check([(saved,)], 1, slot=2)
     else:

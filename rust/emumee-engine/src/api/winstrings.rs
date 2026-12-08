@@ -47,6 +47,7 @@ pub(super) enum Call {
         wide: bool,
         fold: bool,
     },
+    ShellCompareWide,
     SubString {
         wide: bool,
         fold: bool,
@@ -128,14 +129,15 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T, C)
             (Call::WideCompare, 3, T::U32)
         }
         "StrTrimW" if module == "shlwapi" => (Call::Trim, 2, T::U32),
-        "StrCmpIA" | "StrCmpIW" if module == "shlwapi" => (
+        "StrCmpIA" if module == "shlwapi" => (
             Call::Ordinal {
-                wide: name.ends_with('W'),
+                wide: false,
                 fold: true,
             },
             2,
             T::U32,
         ),
+        "StrCmpIW" if module == "shlwapi" => (Call::ShellCompareWide, 2, T::U32),
         "StrStrA" | "StrStrW" if module == "shlwapi" => (
             Call::SubString {
                 wide: name.ends_with('W'),
@@ -950,23 +952,57 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
         }
         // Ordinal comparison over code units, folded for the i spellings. The
         // frozen reference reports only equality; the sign is the real contract.
+        // StrCmpIW compares like lstrcmpiW, but any null string returns -2.
+        Call::ShellCompareWide => {
+            if args[0] == 0 || args[1] == 0 {
+                engine.get_data_mut().apis.last_error = 87;
+                return Ok(u64::from(u32::MAX - 1));
+            }
+            return invoke(
+                engine,
+                args,
+                Call::Ordinal {
+                    wide: true,
+                    fold: true,
+                },
+            );
+        }
         Call::Ordinal { wide, fold } => {
+            // lstrcmp compares with the user locale's word sort. A null
+            // string orders before any string and sets
+            // ERROR_INVALID_PARAMETER. The first successful comparison in a
+            // process clears the last error while Windows loads its sort
+            // tables; later ones leave it alone.
+            if args[0] == 0 || args[1] == 0 {
+                engine.get_data_mut().apis.last_error = 87;
+                return Ok(match (args[0] == 0, args[1] == 0) {
+                    (true, true) => 0,
+                    (true, false) => u64::from(u32::MAX),
+                    _ => 1,
+                });
+            }
             let (Some(left), Some(right)) = (
                 text(engine, args[0], -1, wide),
                 text(engine, args[1], -1, wide),
             ) else {
                 return Ok(fail(engine, 87));
             };
-            let (left, right) = if fold {
-                (left.to_lowercase(), right.to_lowercase())
+            let order = if left.is_ascii() && right.is_ascii() {
+                word_sort(left.as_bytes(), right.as_bytes(), fold)
             } else {
-                (left, right)
+                let (left, right) = if fold {
+                    (left.to_lowercase(), right.to_lowercase())
+                } else {
+                    (left, right)
+                };
+                left.encode_utf16()
+                    .collect::<Vec<_>>()
+                    .cmp(&right.encode_utf16().collect::<Vec<_>>())
             };
-            let order = left
-                .encode_utf16()
-                .collect::<Vec<_>>()
-                .cmp(&right.encode_utf16().collect::<Vec<_>>());
-            engine.get_data_mut().apis.last_error = 0;
+            let apis = &mut engine.get_data_mut().apis;
+            if !std::mem::replace(&mut apis.sort_tables_loaded, true) {
+                apis.last_error = 0;
+            }
             match order {
                 std::cmp::Ordering::Less => u64::from(u32::MAX),
                 std::cmp::Ordering::Equal => 0,
@@ -1276,4 +1312,58 @@ fn convert(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool) -> Result<u64>
     }
     engine.get_data_mut().apis.last_error = 0;
     Ok(units as u64)
+}
+
+/// Primary order of the ASCII characters that carry a primary weight under
+/// the Windows word sort, as measured with lstrcmpA on Windows 11: blanks,
+/// punctuation, math symbols, digits, then letters (case is a later level).
+const WORD_PRIMARY: &[u8] =
+    b" \t\n\x0b\x0c\r!\"#$%&()*,./:;?@[\\]^_`{|}~+<=>0123456789abcdefghijklmnopqrstuvwxyz";
+/// ASCII characters with only a special weight, in weight order: the
+/// controls, then the apostrophe and the hyphen.
+const WORD_SPECIAL: &[u8] = &[
+    0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x7f, b'\'', b'-',
+];
+
+/// Compare ASCII strings like CompareString without SORT_STRINGSORT:
+/// primary weights first, then case (lowercase first) unless folded, then
+/// the special weights, where an earlier position weighs more.
+fn word_sort(left: &[u8], right: &[u8], fold: bool) -> std::cmp::Ordering {
+    struct Key {
+        primary: Vec<usize>,
+        case: Vec<bool>,
+        special: Vec<(std::cmp::Reverse<usize>, usize)>,
+    }
+    let key = |text: &[u8]| {
+        let mut key = Key {
+            primary: Vec::new(),
+            case: Vec::new(),
+            special: Vec::new(),
+        };
+        for (position, &byte) in text.iter().enumerate() {
+            if let Some(weight) = WORD_SPECIAL.iter().position(|&c| c == byte) {
+                key.special.push((std::cmp::Reverse(position), weight));
+                continue;
+            }
+            let lower = byte.to_ascii_lowercase();
+            let weight = WORD_PRIMARY
+                .iter()
+                .position(|&c| c == lower)
+                .unwrap_or(WORD_PRIMARY.len());
+            key.primary.push(weight);
+            key.case.push(byte.is_ascii_uppercase());
+        }
+        key
+    };
+    let (left, right) = (key(left), key(right));
+    left.primary
+        .cmp(&right.primary)
+        .then_with(|| {
+            if fold {
+                std::cmp::Ordering::Equal
+            } else {
+                left.case.cmp(&right.case)
+            }
+        })
+        .then_with(|| left.special.cmp(&right.special))
 }

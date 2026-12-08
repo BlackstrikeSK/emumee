@@ -92,19 +92,21 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
             }
         }
         Call::Duplicate => {
-            if args[6] & !3 != 0 {
+            // DUPLICATE_CLOSE_SOURCE, DUPLICATE_SAME_ACCESS and DUPLICATE_SAME_ATTRIBUTES.
+            if args[6] & !7 != 0 {
                 Err(87)
             } else if !user_runtime::process_access(engine, args[0], 0x40)
                 || !user_runtime::process_access(engine, args[2], 0x40)
             {
                 Err(5)
-            } else if require(
-                engine,
-                args[3],
-                engine.get_data().architecture.width() as u64,
-                P::WRITE,
-            )
-            .is_err()
+            } else if args[3] != 0
+                && require(
+                    engine,
+                    args[3],
+                    engine.get_data().architecture.width() as u64,
+                    P::WRITE,
+                )
+                .is_err()
             {
                 Err(998)
             } else {
@@ -146,10 +148,15 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
                     {
                         Err(5)
                     } else {
-                        engine.get_data_mut().apis.user_sync.duplicate_access(
+                        let flags = if args[6] & 4 != 0 {
+                            engine.get_data().apis.user_sync.flags(args[1]).unwrap_or(0)
+                        } else {
+                            u32::from(args[5] != 0)
+                        };
+                        engine.get_data_mut().apis.user_sync.duplicate_flags(
                             args[1],
                             (args[6] & 2 == 0).then_some(args[4] as u32),
-                            args[5] != 0,
+                            flags,
                         )
                     }
                 } else if let Some(source) = source {
@@ -166,7 +173,11 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
                             Handle {
                                 canonical: source.canonical,
                                 access,
-                                flags: u32::from(args[5] != 0),
+                                flags: if args[6] & 4 != 0 {
+                                    source.flags
+                                } else {
+                                    u32::from(args[5] != 0)
+                                },
                             },
                         )
                     }
@@ -182,6 +193,15 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
                     }
                 }
                 match outcome {
+                    // A null target discards the duplicate.
+                    Ok(h) if args[3] == 0 => {
+                        if sync {
+                            engine.get_data_mut().apis.user_sync.close(h);
+                        } else {
+                            close(engine, h);
+                        }
+                        Ok(1)
+                    }
                     Ok(h) => {
                         crate::cpu::write(
                             engine,
@@ -194,6 +214,16 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
                 }
             }
         }
+        // Pseudo handles report no flags and refuse changes.
+        Call::GetFlags if pseudo_handle(engine, args[0]) => {
+            if require(engine, args[1], 4, P::WRITE).is_err() {
+                Err(998)
+            } else {
+                crate::cpu::write(engine, args[1], &0u32.to_le_bytes())?;
+                Ok(1)
+            }
+        }
+        Call::SetFlags if pseudo_handle(engine, args[0]) => Err(5),
         Call::GetFlags => {
             let flags = engine
                 .get_data()
@@ -213,10 +243,10 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
             }
         }
         Call::SetFlags => {
-            if args[1] & !3 != 0 || args[2] & !3 != 0 {
-                Err(87)
-            } else if let Some(h) = engine.get_data_mut().user_threads.handles.get_mut(&args[0]) {
-                h.flags = (h.flags & !(args[1] as u32)) | (args[2] as u32 & args[1] as u32);
+            // Only the inherit and protect bits named by the mask change.
+            let mask = args[1] as u32 & 3;
+            if let Some(h) = engine.get_data_mut().user_threads.handles.get_mut(&args[0]) {
+                h.flags = (h.flags & !mask) | (args[2] as u32 & mask);
                 Ok(1)
             } else {
                 engine

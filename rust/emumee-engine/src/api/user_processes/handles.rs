@@ -225,6 +225,11 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
             }
         }
         Call::Id | Call::Debugger | Call::ExitCode => {
+            // CheckRemoteDebuggerPresent rejects a null process handle or
+            // output pointer before it looks the process up.
+            if matches!(call, Call::Debugger) && (args[0] == 0 || args[1] == 0) {
+                return Ok(Some(failure(engine, 87)));
+            }
             let id = match query_access(engine, args[0]) {
                 Ok(id) => id,
                 Err(error) => return Ok(Some(failure(engine, error))),
@@ -320,19 +325,16 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
                 )?));
             }
             if set {
-                if args[1] & !3 != 0 || args[2] & !3 != 0 {
-                    failure(engine, 87)
-                } else {
-                    let entry = engine
-                        .get_data_mut()
-                        .processes
-                        .handles
-                        .get_mut(&key)
-                        .unwrap();
-                    entry.flags =
-                        (entry.flags & !(args[1] as u32)) | (args[2] as u32 & args[1] as u32);
-                    1
-                }
+                // Only the inherit and protect bits named by the mask change.
+                let mask = args[1] as u32 & 3;
+                let entry = engine
+                    .get_data_mut()
+                    .processes
+                    .handles
+                    .get_mut(&key)
+                    .unwrap();
+                entry.flags = (entry.flags & !mask) | (args[2] as u32 & mask);
+                1
             } else {
                 if require(engine, args[1], 4, P::WRITE).is_err() {
                     return Ok(Some(failure(engine, 998)));
@@ -343,7 +345,8 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
             }
         }
         Call::Duplicate => {
-            if args[6] & !3 != 0 {
+            // DUPLICATE_CLOSE_SOURCE, DUPLICATE_SAME_ACCESS and DUPLICATE_SAME_ATTRIBUTES.
+            if args[6] & !7 != 0 {
                 return Ok(Some(failure(engine, 87)));
             }
             let source_owner = match process(engine, args[0], 0x40) {
@@ -416,7 +419,11 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
                 destination,
                 entry.target,
                 access,
-                u32::from(args[5] != 0),
+                if args[6] & 4 != 0 {
+                    entry.flags
+                } else {
+                    u32::from(args[5] != 0)
+                },
             ) {
                 Ok(handle) => handle,
                 Err(error) => return Ok(Some(failure(engine, error))),

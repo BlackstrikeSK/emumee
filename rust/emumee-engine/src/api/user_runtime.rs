@@ -51,6 +51,18 @@ pub(super) enum Call {
     ProcessPolicy,
     SessionId,
     ProcessorFeature,
+    ThreadPriority,
+    ThreadTimes,
+    ProcessVersion,
+    HandleCount,
+    PriorityBoost,
+    ThreadLocale,
+    WerFlags,
+    SListHead,
+    ThreadDescription,
+    DebugString,
+    DllDirectory,
+    ModuleHandleEx(bool),
 }
 #[derive(Default)]
 pub(crate) struct State {
@@ -297,8 +309,26 @@ pub(super) fn definition(
         "AppPolicyGetProcessTerminationMethod" if kernel => (Call::ProcessPolicy, 2, T::U32),
         "ProcessIdToSessionId" if kernel => (Call::SessionId, 2, T::U32),
         "IsProcessorFeaturePresent" if system => (Call::ProcessorFeature, 1, T::U32),
+        "GetThreadPriority" if process => (Call::ThreadPriority, 1, T::U32),
+        "GetThreadTimes" if process => (Call::ThreadTimes, 5, T::U32),
+        "GetProcessVersion" if process => (Call::ProcessVersion, 1, T::U32),
+        "SetHandleCount" if kernel => (Call::HandleCount, 1, T::U32),
+        "SetProcessPriorityBoost" if process => (Call::PriorityBoost, 2, T::U32),
+        "SetThreadLocale" if kernel => (Call::ThreadLocale, 1, T::U32),
+        "WerGetFlags" if kernel => (Call::WerFlags, 2, T::U32),
+        "InitializeSListHead" if kernel => (Call::SListHead, 1, T::Void),
+        "SetThreadDescription" if process => (Call::ThreadDescription, 2, T::U32),
+        "OutputDebugStringA" | "OutputDebugStringW" if debug => (Call::DebugString, 1, T::Void),
+        "SetDllDirectoryA" | "SetDllDirectoryW" if kernel => (Call::DllDirectory, 1, T::U32),
+        "GetModuleHandleExA" | "GetModuleHandleExW" if loader => {
+            (Call::ModuleHandleEx(name.ends_with('W')), 3, T::U32)
+        }
         _ => return None,
     })
+}
+/// The current-thread pseudo handle or a real thread handle with query access.
+fn thread_handle(engine: &Unicorn<Trace>, handle: u64) -> bool {
+    handle == max(engine) - 1 || user_threads::query_id(engine, handle).is_ok()
 }
 fn max(engine: &Unicorn<Trace>) -> u64 {
     if engine.get_data().architecture == Architecture::X64 {
@@ -1038,6 +1068,8 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             if truncated {
                 capacity as u64
             } else {
+                // A complete name sets NO_ERROR, as on Windows.
+                engine.get_data_mut().apis.last_error = 0;
                 (bytes.len() / unit - 1) as u64
             }
         }
@@ -1052,11 +1084,132 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 0
             }
         }
+        Call::ThreadPriority => {
+            if !thread_handle(engine, args[0]) {
+                engine.get_data_mut().apis.last_error = 6;
+                return Ok(0x7fff_ffff);
+            }
+            0
+        }
+        Call::ThreadTimes => {
+            if !thread_handle(engine, args[0]) {
+                return Ok(fail(engine, 6));
+            }
+            if (1..5).any(|index| !writable(engine, args[index], 8)) {
+                return Ok(fail(engine, 998));
+            }
+            // The creation time is the emulated wall clock at the call; the
+            // thread is alive, so the exit time and both CPU times are zero.
+            let created = engine.get_data().clock.utc_filetime;
+            put(engine, args[1], &created.to_le_bytes())?;
+            for &at in &args[2..5] {
+                put(engine, at, &[0; 8])?;
+            }
+            1
+        }
+        Call::ProcessVersion => {
+            let pid = args[0] as u32;
+            if pid != 0 && pid != OWNER as u32 {
+                return Ok(fail(engine, if pid == 4 { 5 } else { 87 }));
+            }
+            let base = engine
+                .get_data()
+                .apis
+                .modules
+                .primary()
+                .map(|module| module.base)
+                .context("process version needs the primary image")?;
+            let lfanew = u32::from_le_bytes(read(engine, base + 0x3c, 4)?.try_into().unwrap());
+            let version = read(engine, base + u64::from(lfanew) + 0x48, 4)?;
+            let major = u16::from_le_bytes([version[0], version[1]]);
+            let minor = u16::from_le_bytes([version[2], version[3]]);
+            u64::from(u32::from(major) << 16 | u32::from(minor))
+        }
+        Call::HandleCount => args[0] as u32 as u64,
+        Call::PriorityBoost => {
+            if !process_access(engine, args[0], 0x200) {
+                return Ok(fail(engine, 6));
+            }
+            1
+        }
+        Call::ThreadLocale => {
+            let lcid = args[0] as u32;
+            if lcid >> 16 != 0 || !emumee_core::persona::is_known_windows_langid(lcid as u16) {
+                return Ok(fail(engine, 87));
+            }
+            1
+        }
+        Call::WerFlags => {
+            if !process_access(engine, args[0], 0x400) && !process_access(engine, args[0], 0x1000) {
+                engine.get_data_mut().apis.last_error = 6;
+                // KERNEL32's x86 export reports the NT status as an HRESULT;
+                // the x64 export reports HRESULT_FROM_WIN32(ERROR_INVALID_HANDLE).
+                return Ok(if width == 4 { 0xd000_0008 } else { 0x8007_0006 });
+            }
+            // No WER flags were set: HRESULT_FROM_WIN32(ERROR_NOT_FOUND).
+            0x8007_0490
+        }
+        Call::SListHead => {
+            ensure!(writable(engine, args[0], 2 * width as u64), "InitializeSListHead header is not writable");
+            put(engine, args[0], &[0; 16][..2 * width])?;
+            0
+        }
+        Call::ThreadDescription => {
+            if thread_handle(engine, args[0]) {
+                // HRESULT_FROM_NT(STATUS_SUCCESS).
+                0x1000_0000
+            } else if process_access(engine, args[0], 0) {
+                // HRESULT_FROM_NT(STATUS_OBJECT_TYPE_MISMATCH).
+                0xd000_0024
+            } else {
+                // HRESULT_FROM_NT(STATUS_INVALID_HANDLE).
+                0xd000_0008
+            }
+        }
+        Call::DebugString => 0,
+        // The contained loader searches only its own module catalog, so the
+        // DLL directory changes nothing it can observe; Windows accepts any
+        // string or NULL here without touching the last error.
+        Call::DllDirectory => 1,
+        Call::ModuleHandleEx(wide) => {
+            const PIN: u64 = 1;
+            const UNCHANGED_REFCOUNT: u64 = 2;
+            const FROM_ADDRESS: u64 = 4;
+            let flags = args[0];
+            if flags & !7 != 0
+                || flags & (PIN | UNCHANGED_REFCOUNT) == PIN | UNCHANGED_REFCOUNT
+                || args[2] == 0
+            {
+                return Ok(fail(engine, 87));
+            }
+            // Reference counts are not observable to the guest here: the
+            // contained loader never unloads a module the guest still names.
+            let handle = if flags & FROM_ADDRESS != 0 {
+                let found = engine
+                    .get_data()
+                    .apis
+                    .modules
+                    .modules()
+                    .find(|m| (m.base..m.base.saturating_add(m.size)).contains(&args[1]))
+                    .map(|m| m.base);
+                found.unwrap_or_else(|| fail(engine, 126))
+            } else {
+                let model = if wide {
+                    super::Model::ModuleHandleW
+                } else {
+                    super::Model::ModuleHandleA
+                };
+                super::providers::call(engine, model, &args[1..2])?
+            };
+            put(engine, args[2], &handle.to_le_bytes()[..width])?;
+            u64::from(handle != 0)
+        }
         Call::SessionId => {
             if args[0] as u32 != OWNER as u32 || !writable(engine, args[1], 4) {
                 return Ok(fail(engine, 87));
             }
-            put(engine, args[1], &1u32.to_le_bytes())?;
+            let session = engine.get_data().apis.persona.model.session_id();
+            put(engine, args[1], &session.to_le_bytes())?;
             1
         }
         Call::ProcessorFeature => {

@@ -92,13 +92,34 @@ impl Dispatcher {
     pub fn flags(&self, handle: u64) -> Result<u32, u32> {
         self.metadata.get(&handle).map(|(_, f)| *f).ok_or(6)
     }
+    /// Windows changes only the inherit and protect-from-close bits named by the
+    /// mask and ignores every other mask or flag bit.
     pub fn set_flags(&mut self, handle: u64, mask: u32, flags: u32) -> Result<(), u32> {
-        if mask & !3 != 0 || flags & !3 != 0 {
-            return Err(87);
-        }
+        let mask = mask & 3;
         let (_, current) = self.metadata.get_mut(&handle).ok_or(6u32)?;
         *current = (*current & !mask) | (flags & mask);
         Ok(())
+    }
+    /// Map GENERIC_* and MAXIMUM_ALLOWED to the object's specific rights.
+    fn generic(&self, handle: u64, desired: u32, granted: u32) -> u32 {
+        let Some(object) = self.handles.get(&handle).and_then(|id| self.objects.get(id)) else {
+            return desired;
+        };
+        // (read, write, execute, all) for events, mutexes and semaphores.
+        let (read, write, execute, all) = match object {
+            Object::Event { .. } | Object::Semaphore { .. } => (0x20001, 0x20002, 0x120000, 0x1f0003),
+            Object::Mutex { .. } => (0x20001, 0x20000, 0x120000, 0x1f0001),
+        };
+        let mut specific = desired & 0x00ff_ffff;
+        for (bit, rights) in [(0x8000_0000u32, read), (0x4000_0000, write), (0x2000_0000, execute), (0x1000_0000, all)] {
+            if desired & bit != 0 {
+                specific |= rights;
+            }
+        }
+        if desired & 0x0200_0000 != 0 {
+            specific |= granted;
+        }
+        specific
     }
     pub fn restrict(&mut self, handle: u64, desired: u32) -> Result<(), u32> {
         let (access, _) = self.metadata.get_mut(&handle).ok_or(6u32)?;
@@ -114,18 +135,29 @@ impl Dispatcher {
         desired: Option<u32>,
         inherit: bool,
     ) -> Result<u64, u32> {
+        self.duplicate_flags(handle, desired, u32::from(inherit))
+    }
+    /// Duplicate with the requested (or same) access and the given handle flags.
+    pub fn duplicate_flags(
+        &mut self,
+        handle: u64,
+        desired: Option<u32>,
+        flags: u32,
+    ) -> Result<u64, u32> {
         let (access, _) = *self.metadata.get(&handle).ok_or(6u32)?;
-        let desired = desired.unwrap_or(access);
+        let desired = desired.map_or(access, |desired| self.generic(handle, desired, access));
         if desired & !access != 0 {
             return Err(5);
         }
         let new = self.duplicate(handle)?;
-        self.metadata.insert(new, (desired, u32::from(inherit)));
+        self.metadata.insert(new, (desired, flags & 3));
         Ok(new)
     }
+    /// A protected handle refuses to close with ERROR_INVALID_HANDLE, as the
+    /// installed Windows reports outside a debugger.
     pub fn close_checked(&mut self, handle: u64) -> Result<bool, u32> {
         if self.metadata.get(&handle).is_some_and(|(_, f)| f & 2 != 0) {
-            return Err(5);
+            return Err(6);
         }
         Ok(self.close(handle))
     }
@@ -402,7 +434,7 @@ mod tests {
         assert_eq!(d.event(alias, false), Err(5));
         assert_eq!(d.duplicate_access(alias, Some(0x1fffff), false), Err(5));
         d.set_flags(h, 2, 2).unwrap();
-        assert_eq!(d.close_checked(h), Err(5));
+        assert_eq!(d.close_checked(h), Err(6));
         assert_eq!(d.wait(&[alias], false, 1, &BTreeMap::new()), Ok(Some(0)));
         d.set_flags(h, 2, 0).unwrap();
         assert_eq!(d.close_checked(h), Ok(true));

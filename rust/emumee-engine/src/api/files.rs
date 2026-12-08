@@ -218,6 +218,10 @@ pub(super) fn size(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
 }
 pub(super) fn close(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
     let owner = user_processes::pid(engine);
+    // Closing a pseudo handle (-1 through -6) succeeds and changes nothing.
+    if super::user_threads::pseudo_handle(engine, args[0]) {
+        return Ok(1);
+    }
     if let Some(result) = user_processes::close(engine, args[0]) {
         return Ok(result);
     }

@@ -37,9 +37,10 @@ fn m6_writes_inside_a_submitted_sample_image_are_observed_byte_for_byte() {
         assert_eq!(report.observations_omitted, 0);
         // Six guest writes landed in the watched data section: four distinct
         // words, one overwrite of the first of them, and the word the control
-        // poisons before its refused protection request.
+        // poisons before its protection request.
         assert_eq!(report.native_overlapping_attempts, 6, "{report:#?}");
-        assert_eq!(report.model_overlapping_writes, 0, "{report:#?}");
+        // VirtualProtect wrote the previous protection over the poisoned word.
+        assert_eq!(report.model_overlapping_writes, 1, "{report:#?}");
         // The overwrite reuses bytes already recorded, so twenty distinct
         // bytes were touched rather than twenty-four.
         assert_eq!(touched_bytes(report), 20, "{report:#?}");

@@ -91,7 +91,8 @@ pub fn win_alloc_probe(arch: Architecture, kind: WinAllocFixture) -> Vec<u8> {
     match kind {
         WinAllocFixture::Global => {
             // GMEM_MOVEABLE never relocates here, so its handle is its pointer.
-            root.call(1, &[V(0x42), V(100)]);
+            // GMEM_ZEROINIT without GMEM_MOVEABLE: a fixed block is its own handle.
+            root.call(1, &[V(0x40), V(100)]);
             nonzero(&mut root);
             aligned(&mut root);
             pointer_store(&mut root, wide, p);
@@ -104,8 +105,9 @@ pub fn win_alloc_probe(arch: Architecture, kind: WinAllocFixture) -> Vec<u8> {
             same(&mut root, wide, p);
             root.call(5, &[M(p)]);
             same(&mut root, wide, p);
+            // GlobalUnlock of a fixed block returns TRUE, as on Windows.
             root.call(6, &[M(p)]);
-            root.expect(0);
+            root.expect(1);
             root.call(0, &[]);
             pointer_store(&mut root, wide, h);
             root.call(8, &[M(h), V(0), M(p)]);
@@ -196,8 +198,9 @@ pub fn win_alloc_probe(arch: Architecture, kind: WinAllocFixture) -> Vec<u8> {
             root.expect(1);
             root.call(5, &[V(base + 0x3c10), V(100)]);
             root.expect(0);
+            // A zero maximum reads nothing, so the string is good.
             root.call(5, &[V(base + 0x3c00), V(0)]);
-            root.expect(1);
+            root.expect(0);
             root.call(7, &[V(u64::MAX), V(0), V(8192), V(0x3000), V(4), V(0)]);
             nonzero(&mut root);
             pointer_store(&mut root, wide, q);
@@ -215,8 +218,9 @@ pub fn win_alloc_probe(arch: Architecture, kind: WinAllocFixture) -> Vec<u8> {
             dword_at(&mut root, wide, mbi + fields[4], 0x20000);
             root.call(6, &[M(q), V(mbi), V(size as u64 - 1)]);
             root.expect(0);
+            // The WoW64 query skips a null x86 buffer; the native x64 query probes it.
             root.call(6, &[M(q), V(0), V(size as u64)]);
-            root.expect(0);
+            root.expect(if wide { 0 } else { size });
             // A foreign process handle and an unknown node are both refused.
             root.call(7, &[V(5), V(0), V(8192), V(0x3000), V(4), V(0)]);
             zero(&mut root);

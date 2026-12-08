@@ -557,13 +557,18 @@ pub(super) fn call(engine: &mut Unicorn<Trace>, model: Model, args: &[u64]) -> R
             }
         }
         Model::Procedure => {
-            let module = engine
-                .get_data()
-                .apis
-                .modules
-                .modules()
-                .find(|m| m.base == args[0])
-                .map(|m| m.name.clone());
+            // NULL names the process image, as GetModuleHandle(NULL) does.
+            let module = if args[0] == 0 {
+                engine.get_data().apis.modules.primary()
+            } else {
+                engine
+                    .get_data()
+                    .apis
+                    .modules
+                    .modules()
+                    .find(|m| m.base == args[0])
+            }
+            .map(|m| m.name.clone());
             let Some(module) = module else {
                 engine.get_data_mut().apis.last_error = 126;
                 return Ok(0);

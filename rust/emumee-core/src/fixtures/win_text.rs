@@ -96,9 +96,9 @@ pub fn win_text_probe(arch: Architecture, kind: WinTextFixture) -> Vec<u8> {
             bytes_at(&mut root, &[(10, b'p'), (14, b'a'), (16, 0)]);
             root.call(5, &[V(at(W_DEST_B)), V(at(W_ALPHA)), V(3)]);
             bytes_at(&mut root, &[(0, b'a'), (2, b'l'), (4, 0)]);
-            // Ordinal comparison reports the sign, not just equality.
+            // lstrcmpA is a linguistic comparison: lowercase sorts first.
             root.call(6, &[V(at(ALPHA)), V(at(UPPER))]);
-            root.expect(1);
+            root.expect(u32::MAX);
             root.call(6, &[V(at(ALPHA)), V(at(ALPHA))]);
             root.expect(0);
             root.call(7, &[V(at(ALPHA)), V(at(UPPER))]);

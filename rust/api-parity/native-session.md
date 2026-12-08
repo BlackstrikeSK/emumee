@@ -1,5 +1,13 @@
 # Native PE session checkpoint
 
+## Virtual memory, handles, process queries, lstrcmp, Global/Local and modules
+
+The rebuilt release at `output/rust-pe-batch1-20261207/` closes 1495 contracts and leaves 1095 open.
+The new rows are the kernel32 Virtual* functions, handle duplication and flags, process and
+thread queries, lstrcmp, the Global/Local allocator and the module loader. Every expected
+value comes from the installed Windows: each guest has a native twin that exits 1 on the
+installed x86 and x64 libraries.
+
 ## Sync objects, waits and heap lifecycles
 
 The rebuilt release at `output/rust-pe-sync-heap-followup-20261203/` closes 1345 contracts and leaves 1245 open.

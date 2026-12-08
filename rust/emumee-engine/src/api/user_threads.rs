@@ -179,6 +179,16 @@ pub(crate) fn report(engine: &Unicorn<Trace>) -> Option<Report> {
         scope: "Deterministic guest-only user thread contexts with owned stack/TEB/static TLS/LastError, round-robin instruction slices, process-owned handles, virtual waits and shared execution horizons.",
     })
 }
+/// The six reserved pseudo handles, -1 (current process) through -6, at the
+/// guest's pointer width.
+pub(crate) fn pseudo_handle(engine: &Unicorn<Trace>, handle: u64) -> bool {
+    let all = if engine.get_data().architecture == Architecture::X86 {
+        u32::MAX as u64
+    } else {
+        u64::MAX
+    };
+    handle <= all && handle >= all - 5
+}
 pub(crate) fn current_id(engine: &Unicorn<Trace>) -> u64 {
     engine.get_data().user_threads.current.max(1)
 }

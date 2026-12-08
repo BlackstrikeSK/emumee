@@ -10,6 +10,13 @@ pub const COMMIT: u32 = 0x1000;
 pub const RESERVE: u32 = 0x2000;
 pub const DECOMMIT: u32 = 0x4000;
 pub const RELEASE: u32 = 0x8000;
+pub const RESET: u32 = 0x80000;
+pub const TOP_DOWN: u32 = 0x100000;
+pub const WRITECOPY: u32 = 0x8;
+pub const EXECUTE_WRITECOPY: u32 = 0x80;
+const GUARD: u32 = 0x100;
+const NOCACHE: u32 = 0x200;
+const WRITECOMBINE: u32 = 0x400;
 const GRANULARITY: u64 = 65536;
 const MAX_RESERVED: u64 = 128 * 1024 * 1024;
 const MAX_ALLOCATIONS: usize = 4096;
@@ -25,16 +32,51 @@ fn error(win32: u32, reason: &'static str) -> VmError {
 }
 type Result<T> = std::result::Result<T, VmError>;
 
+/// Page permissions for a Win32 protection, validated as the installed Windows
+/// does: exactly one base protection, plus GUARD, NOCACHE or WRITECOMBINE only
+/// on an accessible base (NOCACHE and WRITECOMBINE exclude each other). A
+/// guard page is mapped inaccessible, so its first touch faults; the one-shot
+/// STATUS_GUARD_PAGE_VIOLATION and guard clearing are not modeled.
 pub fn permissions(protection: u32) -> Result<Permissions> {
-    Ok(match protection {
+    let base = protection & 0xff;
+    let modifiers = protection & !0xff;
+    let permissions = match base {
         1 => Permissions::NONE,
         2 => Permissions::READ,
-        4 => Permissions::RW,
+        4 | WRITECOPY => Permissions::RW,
         0x10 => Permissions::EXECUTE,
         0x20 => Permissions::RX,
-        0x40 => Permissions::ALL,
-        _ => return Err(error(87, "unsupported private page protection")),
+        0x40 | EXECUTE_WRITECOPY => Permissions::ALL,
+        _ => return Err(error(87, "invalid page protection")),
+    };
+    if modifiers & !(GUARD | NOCACHE | WRITECOMBINE) != 0
+        || modifiers & (NOCACHE | WRITECOMBINE) == NOCACHE | WRITECOMBINE
+        || (base == 1 && modifiers != 0)
+    {
+        return Err(error(87, "invalid page protection modifiers"));
+    }
+    Ok(if modifiers & GUARD != 0 {
+        Permissions::NONE
+    } else {
+        permissions
     })
+}
+/// Private memory has no copy-on-write protection.
+fn private_permissions(protection: u32) -> Result<Permissions> {
+    if matches!(protection & 0xff, WRITECOPY | EXECUTE_WRITECOPY) {
+        return Err(error(87, "copy-on-write protection on private memory"));
+    }
+    permissions(protection)
+}
+/// The protection Windows reports for an image page it mapped: writable
+/// sections are copy-on-write until written. Pages are never marked written,
+/// so a writable image page keeps reporting copy-on-write protection.
+fn image_protection_of(permissions: Permissions) -> u32 {
+    match protection_of(permissions) {
+        4 => WRITECOPY,
+        0x40 => EXECUTE_WRITECOPY,
+        other => other,
+    }
 }
 pub const MEM_COMMIT: u32 = 0x1000;
 pub const MEM_RESERVE: u32 = 0x2000;
@@ -80,6 +122,8 @@ pub struct VirtualMemory {
     architecture: Architecture,
     allocations: BTreeMap<u64, Allocation>,
     reserved: u64,
+    /// Win32 protection set by VirtualProtect on image pages, keyed by page.
+    image_pages: BTreeMap<u64, u32>,
 }
 #[derive(Clone, Debug)]
 pub enum Change {
@@ -124,7 +168,91 @@ impl VirtualMemory {
             architecture,
             allocations: BTreeMap::new(),
             reserved: 0,
+            image_pages: BTreeMap::new(),
         }
+    }
+    /// The highest size a reservation may request before Windows reports an
+    /// invalid parameter rather than exhausted address space.
+    fn span(&self) -> u64 {
+        if self.architecture == Architecture::X86 {
+            0xfffe0000
+        } else {
+            0x7fff_fffe_0000
+        }
+    }
+    fn image_page_protection(&self, memory: &AddressSpace, page: u64) -> Option<u32> {
+        let region = memory.region(page)?;
+        if !region.tag.contains("image") {
+            return None;
+        }
+        Some(
+            self.image_pages
+                .get(&page)
+                .copied()
+                .unwrap_or_else(|| image_protection_of(region.permissions)),
+        )
+    }
+    /// VirtualProtect on pages of one mapped image: RW and RWX requests become
+    /// copy-on-write, and the old value is the first page's current protection.
+    fn protect_image(
+        &self,
+        memory: &AddressSpace,
+        base: u64,
+        extent: u64,
+        protection: u32,
+    ) -> Result<Option<Plan>> {
+        let Some(old) = self.image_page_protection(memory, base) else {
+            return Ok(None);
+        };
+        let Some((_, end)) = memory.mapping_extent(base) else {
+            return Ok(None);
+        };
+        if base.checked_add(extent).is_none_or(|last| last > end) {
+            return Ok(None);
+        }
+        let stored = match protection & 0xff {
+            4 => (protection & !0xff) | WRITECOPY,
+            0x40 => (protection & !0xff) | EXECUTE_WRITECOPY,
+            _ => protection,
+        };
+        let prot = permissions(stored)?;
+        let mut plan = self.plan(memory);
+        plan.old_protection = Some(old);
+        for page in (base..base + extent).step_by(PAGE as usize) {
+            plan.state.image_pages.insert(page, stored);
+        }
+        plan.memory
+            .protect(base, extent, prot)
+            .map_err(|_| error(487, "image protection metadata rejected"))?;
+        plan.changes.push(Change::Protect {
+            base,
+            size: extent,
+            permissions: prot,
+        });
+        plan.result = 1;
+        Ok(Some(plan))
+    }
+    /// MEM_RESET alone: the range must be committed private memory; its
+    /// contents stay (the model never discards reset pages).
+    fn reset(&self, memory: &AddressSpace, address: u64, size: u64) -> Result<Plan> {
+        let base = address & !(PAGE - 1);
+        let extent = rounded_end(address, size)?
+            .checked_sub(base)
+            .ok_or_else(|| error(87, "range overflow"))?;
+        if address == 0 {
+            return Err(error(487, "reset requires an address"));
+        }
+        let (owner, allocation) = self.allocation(base, extent)?;
+        let first = ((base - owner) / PAGE) as usize;
+        if allocation.pages[first..first + (extent / PAGE) as usize]
+            .iter()
+            .any(Option::is_none)
+        {
+            return Err(error(487, "reset range contains uncommitted pages"));
+        }
+        let mut plan = self.plan(memory);
+        plan.result = base;
+        Ok(plan)
     }
     fn plan(&self, memory: &AddressSpace) -> Plan {
         Plan {
@@ -182,10 +310,21 @@ impl VirtualMemory {
         flags: u32,
         protection: u32,
     ) -> Result<Plan> {
-        if ![COMMIT, RESERVE, COMMIT | RESERVE].contains(&flags) {
-            return Err(error(87, "allocation flags are not modeled"));
+        if flags & RESET != 0 {
+            if flags != RESET {
+                return Err(error(87, "MEM_RESET combines with no other allocation type"));
+            }
+            return self.reset(memory, address, size);
         }
-        let prot = permissions(protection)?;
+        // MEM_TOP_DOWN is accepted; the model places reservations bottom-up.
+        let flags = flags & !TOP_DOWN;
+        if ![COMMIT, RESERVE, COMMIT | RESERVE].contains(&flags) {
+            return Err(error(87, "invalid allocation type"));
+        }
+        let prot = private_permissions(protection)?;
+        if size > self.span() {
+            return Err(error(87, "size exceeds the user address range"));
+        }
         let reserve = flags & RESERVE != 0 || address == 0;
         let base = if reserve {
             address & !(GRANULARITY - 1)
@@ -272,12 +411,20 @@ impl VirtualMemory {
         size: u64,
         protection: u32,
     ) -> Result<Plan> {
-        let prot = permissions(protection)?;
+        permissions(protection)?;
         let base = address & !(PAGE - 1);
         let extent = rounded_end(address, size)?
             .checked_sub(base)
             .ok_or_else(|| error(87, "range overflow"))?;
-        let (owner, allocation) = self.allocation(base, extent)?;
+        let (owner, allocation) = match self.allocation(base, extent) {
+            Ok(found) => found,
+            Err(missing) => {
+                return self
+                    .protect_image(memory, base, extent, protection)?
+                    .ok_or(missing);
+            }
+        };
+        let prot = private_permissions(protection)?;
         let first = ((base - owner) / PAGE) as usize;
         let last = first + (extent / PAGE) as usize;
         if allocation.pages[first..last].iter().any(Option::is_none) {
@@ -303,10 +450,13 @@ impl VirtualMemory {
             if size != 0 {
                 return Err(error(87, "release requires zero size"));
             }
-            let a = self
-                .allocations
-                .get(&address)
-                .ok_or_else(|| error(487, "release requires original allocation base"))?;
+            let Some(a) = self.allocations.get(&address) else {
+                // Windows refuses to release a mapped image view as a parameter error.
+                if self.reservation(address).is_none() && self.image_page_protection(memory, address).is_some() {
+                    return Err(error(87, "a mapped image is not a private allocation"));
+                }
+                return Err(error(487, "release requires original allocation base"));
+            };
             plan.memory
                 .unmap(address, a.size)
                 .map_err(|_| error(487, "release metadata rejected"))?;
@@ -327,7 +477,12 @@ impl VirtualMemory {
                 let base = address & !(PAGE - 1);
                 (base, rounded_end(address, size)? - base)
             };
-            let (owner, _) = self.allocation(base, extent)?;
+            let (owner, reserved) = self
+                .reservation(base)
+                .ok_or_else(|| error(487, "decommit address is not in a private reservation"))?;
+            if base.checked_add(extent).is_none_or(|end| end > owner + reserved) {
+                return Err(error(87, "decommit range extends past its reservation"));
+            }
             let a = plan.state.allocations.get_mut(&owner).unwrap();
             let first = ((base - owner) / PAGE) as usize;
             a.pages[first..first + (extent / PAGE) as usize].fill(None);
@@ -435,6 +590,24 @@ impl VirtualMemory {
                 state: if page.is_some() { MEM_COMMIT } else { MEM_RESERVE },
                 protect: page.unwrap_or(0),
                 kind: MEM_PRIVATE,
+            });
+        }
+        if let (Some(protect), Some((start, end))) = (
+            self.image_page_protection(memory, base),
+            memory.mapping_extent(base),
+        ) {
+            let mut cursor = base + PAGE;
+            while cursor < end && self.image_page_protection(memory, cursor) == Some(protect) {
+                cursor += PAGE;
+            }
+            return Ok(Query {
+                base,
+                size: cursor - base,
+                allocation_base: start,
+                allocation_protect: EXECUTE_WRITECOPY,
+                state: MEM_COMMIT,
+                protect,
+                kind: MEM_IMAGE,
             });
         }
         if let Some(region) = memory.region(base) {
@@ -546,7 +719,8 @@ mod tests {
             (u64::MAX, 5, COMMIT, 4),
             (0, 0, RESERVE, 4),
             (0, 1, 0x80000, 4),
-            (0, 1, RESERVE, 0x104),
+            // PAGE_READWRITE | PAGE_GUARD is valid; two base protections are not.
+            (0, 1, RESERVE, 0x3),
         ] {
             assert!(
                 again

@@ -75,19 +75,16 @@ pub fn m6_observation_probe(architecture: Architecture, kind: M6ObservationFixtu
             // guest addresses, not a second address range.
             p.set_dword(cell, 0x2200_0000);
             p.dword(cell, 0x2200_0000);
-            // The mapped image's own protection is not guest-changeable in this
-            // profile: VirtualProtect covers the reservations a guest made
-            // itself, so an in-place unpack of this code page is refused rather
-            // than quietly reported as done.
+            // As on Windows, a guest may change the protection of its own
+            // mapped code page, which an in-place unpacker does. The call
+            // returns the page's previous execute-read protection.
             p.poison(old, 1);
             p.call(
                 PROTECT,
                 &[V(base + 0x1000), V(0x1000), V(EXECUTE_READWRITE), V(old)],
             );
-            p.eax(0);
-            p.call(LAST_ERROR, &[]);
-            p.eax(487);
-            p.intact(old, 1);
+            p.eax(1);
+            p.dword(old, 0x20);
         }
         K::WrittenCode => {
             // A preferred base lets the guest name at build time the addresses

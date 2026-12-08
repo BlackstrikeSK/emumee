@@ -73,14 +73,6 @@ fn finish(engine: &mut Unicorn<Trace>, plan: std::result::Result<Plan, VmError>)
         }
     }
 }
-fn supported_protection(value: u32) -> Result<()> {
-    // Guard/cache/copy-on-write behavior must not silently become ordinary pages.
-    ensure!(
-        value & !0xff == 0,
-        "Virtual memory protection modifiers 0x{value:x} are not modeled"
-    );
-    Ok(())
-}
 pub(super) fn allocate(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
     super::mdl::pfn::require_change(engine, args[0], args[1].max(1))?;
     crate::threads::timers::require_mapping_change(engine, args[0], args[1])?;
@@ -91,12 +83,8 @@ pub(super) fn allocate(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64>
         super::crt_startup::require_allocation_change(engine, args[0], args[1])?;
         super::user_runtime::require_change(engine, args[0], args[1])?;
     }
+    // Flags and protection are validated by the model with Windows' errors.
     let flags = args[2] as u32;
-    ensure!(
-        flags & !(vm::COMMIT | vm::RESERVE) == 0,
-        "VirtualAlloc flags 0x{flags:x} are not modeled"
-    );
-    supported_protection(args[3] as u32)?;
     let state = &engine.get_data().apis;
     let plan = state
         .allocations
@@ -116,10 +104,6 @@ pub(super) fn free(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
         "VirtualFree cannot release a heap-owned reservation; use HeapFree"
     );
     let flags = args[2] as u32;
-    ensure!(
-        [vm::DECOMMIT, vm::RELEASE].contains(&flags),
-        "VirtualFree flags 0x{flags:x} are not modeled"
-    );
     let state = &engine.get_data().apis;
     let plan = state
         .allocations
@@ -153,7 +137,6 @@ pub(super) fn protect(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> 
     crt_stdio::require_allocation_change(engine, args[0], args[1])?;
     super::crt_startup::require_allocation_change(engine, args[0], args[1])?;
     super::user_runtime::require_change(engine, args[0], args[1])?;
-    supported_protection(args[2] as u32)?;
     if !engine.get_data().apis.memory.allows(args[3], 4, P::WRITE) {
         engine.get_data_mut().apis.last_error = 998;
         return Ok(0);

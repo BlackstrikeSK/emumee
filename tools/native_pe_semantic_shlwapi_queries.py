@@ -72,7 +72,8 @@ def vectors(export, width):
             ('equal-accented', 'Élan', 'élan', 0, 0),
             ('less', 'Alpha', 'BrAvO', 0xffffffff, 0),
             ('greater', 'BrAvO', 'Alpha', 1, 0),
-            ('unmapped', None, 'text', 0, 87),
+            # Windows orders a null StrCmpIA string first; StrCmpIW returns -2.
+            ('unmapped', None, 'text', 0xffffffff if width == 1 else 0xfffffffe, 87),
         )
     assert export == 'StrStr'
     return (

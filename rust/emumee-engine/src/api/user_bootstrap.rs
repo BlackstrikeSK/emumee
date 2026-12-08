@@ -264,12 +264,16 @@ pub(crate) fn initialize(
         .config()
         .logical_processors;
     let build = engine.get_data().machine.windows_build();
+    let session = engine.get_data().apis.persona.model.session_id();
     for (offset, value, size) in [
         (if wide { 0xb8 } else { 0x64 }, processors as u64, 4),
         (if wide { 0x118 } else { 0xa4 }, 10, 4),
         (if wide { 0x11c } else { 0xa8 }, 0, 4),
         (if wide { 0x120 } else { 0xac }, build as u64, 2),
         (if wide { 0x124 } else { 0xb0 }, 2, 4),
+        // PEB.SessionId: the session ProcessIdToSessionId and
+        // WTSGetActiveConsoleSessionId report.
+        (if wide { 0x2c0 } else { 0x1d4 }, session as u64, 4),
     ] {
         put(engine, base + PEB + offset, value, size)?;
     }

@@ -252,6 +252,28 @@ impl AddressSpace {
     pub fn regions(&self) -> impl Iterator<Item = &Region> {
         self.regions.values()
     }
+    /// The first and last regions of the contiguous mapping that contains
+    /// `address`: protection splits keep the original mapping identity, so an
+    /// image mapped once and protected per section is still one allocation.
+    pub fn mapping_extent(&self, address: u64) -> Option<(u64, u64)> {
+        let region = self.region(address)?;
+        let id = region.mapping_id;
+        let mut start = region.base;
+        while let Some(previous) = start.checked_sub(1).and_then(|at| self.region(at)) {
+            if previous.mapping_id != id {
+                break;
+            }
+            start = previous.base;
+        }
+        let mut end = region.end();
+        while let Some(next) = self.region(end) {
+            if next.mapping_id != id {
+                break;
+            }
+            end = next.end();
+        }
+        Some((start, end))
+    }
 }
 
 #[cfg(test)]

@@ -245,18 +245,48 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
             }
         }
         Call::Load { wide, extended } => {
+            // A null or empty name, or LoadLibraryEx's reserved file handle,
+            // fails with ERROR_INVALID_PARAMETER as on Windows.
+            if args[0] == 0 || extended && args[1] != 0 {
+                engine.get_data_mut().apis.last_error = 87;
+                return Ok(0);
+            }
             ensure!(
-                !extended || (args[1] == 0 && args[2] as u32 == 0),
-                "LoadLibraryEx nonzero file/flags are not modeled"
+                !extended || args[2] as u32 == 0,
+                "LoadLibraryEx nonzero flags are not modeled"
             );
             let name = files::path(engine, args[0], wide)?;
             if name.is_empty() {
-                engine.get_data_mut().apis.last_error = 126;
+                engine.get_data_mut().apis.last_error = 87;
                 return Ok(0);
             }
             Request::Load { name, output: None }
         }
-        Call::Free => Request::Free { handle: args[0] },
+        Call::Free => {
+            // A handle that names no loaded module fails with
+            // ERROR_MOD_NOT_FOUND, including NULL.
+            if !engine
+                .get_data()
+                .apis
+                .modules
+                .modules()
+                .any(|m| m.base == args[0])
+            {
+                engine.get_data_mut().apis.last_error = 126;
+                return Ok(0);
+            }
+            // The process image is never unloaded; Windows returns TRUE.
+            if engine
+                .get_data()
+                .apis
+                .modules
+                .primary()
+                .is_some_and(|m| m.base == args[0])
+            {
+                return Ok(1);
+            }
+            Request::Free { handle: args[0] }
+        }
         Call::LdrUnload => {
             if args[0] == 0 {
                 return Ok(STATUS_INVALID_PARAMETER);

@@ -78,6 +78,12 @@ CHECKERS = {
     'emumee.native-semantic.critical-sections.v1': 'native_pe_semantic_critical_sections',
     'emumee.native-semantic.sync-objects.v1': 'native_pe_semantic_sync_objects',
     'emumee.native-semantic.heap-lifecycle.v1': 'native_pe_semantic_heap_lifecycle',
+    'emumee.native-semantic.virtual-memory.v1': 'native_pe_semantic_virtual_memory',
+    'emumee.native-semantic.handles.v1': 'native_pe_semantic_handles',
+    'emumee.native-semantic.process-queries.v1': 'native_pe_semantic_process_queries',
+    'emumee.native-semantic.lstrcmp.v1': 'native_pe_semantic_lstrcmp',
+    'emumee.native-semantic.global-local.v1': 'native_pe_semantic_global_local',
+    'emumee.native-semantic.module-loader.v1': 'native_pe_semantic_module_loader',
 }
 
 

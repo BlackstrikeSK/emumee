@@ -991,7 +991,7 @@ fn m4_dispatcher_handle_rights_duplicates_and_protection_are_enforced() {
         root.call(7, &[M(event)]);
         root.expect(0);
         root.call(3, &[]);
-        root.expect(5);
+        root.expect(6);
         root.call(8, &[M(alias), V(info)]);
         root.expect(1);
         root.load(info);

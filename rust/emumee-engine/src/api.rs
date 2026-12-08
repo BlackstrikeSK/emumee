@@ -338,9 +338,13 @@ pub(super) struct ApiState {
     crt_strings: crt_strings::State,
     crt_misc: crt_misc::State,
     pub user_runtime: user_runtime::State,
+    pub(crate) win_alloc: win_alloc::State,
     pub user_sync: emumee_core::user_sync::Dispatcher,
     pub user_callbacks: user_callbacks::State,
     pub winstrings: Vec<String>,
+    /// Whether a string comparison has run; Windows' first one in a process
+    /// clears the last error while it loads the sort tables.
+    pub sort_tables_loaded: bool,
     pub kernel_formatting: crt_format::KernelFormatting,
     pub console: console::State,
     pub file_metadata: filesystem_metadata::State,
@@ -454,9 +458,11 @@ impl ApiState {
             crt_strings: crt_strings::State::default(),
             crt_misc: crt_misc::State::default(),
             user_runtime: user_runtime::State::default(),
+            win_alloc: win_alloc::State::default(),
             user_sync: emumee_core::user_sync::Dispatcher::default(),
             user_callbacks: user_callbacks::State::default(),
             winstrings: Vec::new(),
+            sort_tables_loaded: false,
             console: console::State::fixture(),
             file_metadata: filesystem_metadata::State::default(),
             volumes: volumes::State::default(),
@@ -1288,7 +1294,9 @@ fn definition(architecture: Architecture, module: &str, name: &str) -> Binding {
         ("kernel32" | "kernelbase", "WriteFile") => (Model::WriteFile, 5, C::Stdcall, T::U32),
         ("kernel32" | "kernelbase", "SetFilePointer") => (Model::SeekFile, 4, C::Stdcall, T::U32),
         ("kernel32" | "kernelbase", "GetFileSizeEx") => (Model::FileSize, 2, C::Stdcall, T::U32),
-        ("kernel32" | "kernelbase", "CloseHandle") => (Model::CloseHandle, 1, C::Stdcall, T::U32),
+        ("kernel32" | "kernelbase" | "api-ms-win-core-handle-l1-1-0", "CloseHandle") => {
+            (Model::CloseHandle, 1, C::Stdcall, T::U32)
+        }
         ("ntoskrnl", "KeGetCurrentIrql") => (Model::Irql, 0, C::Stdcall, T::U32),
         ("ntoskrnl", "KeCapturePersistentThreadState") => {
             (Model::PersistentCapture, 8, C::Stdcall, T::U32)

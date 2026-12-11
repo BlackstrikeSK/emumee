@@ -234,9 +234,12 @@ pub fn format_probe(architecture: Architecture, kind: FormatFixture) -> Vec<u8> 
                 &[V(out), V(7), V(fmt), V(string), V(42)],
             );
             expect(&mut c, u32::MAX);
+            // Overflow writes size - 1 units, clears the first and terminates the last.
             let mut expected = units("Test 42", false);
             expected[0] = 0;
             expected[1] = 0;
+            expected[12] = 0;
+            expected[13] = 0;
             bytes(&mut c, wide, out, &expected);
         }
         FormatFixture::SecureTruncate => {
@@ -263,7 +266,8 @@ pub fn format_probe(architecture: Architecture, kind: FormatFixture) -> Vec<u8> 
             let options = if matches!(kind, FormatFixture::InvalidOption) {
                 1u64 << 40
             } else {
-                1
+                // Legacy termination (1) and legacy wide specifiers (4), so %s reads wide text.
+                5
             };
             let mut args = if wide {
                 vec![V(options)]
@@ -318,14 +322,19 @@ pub fn format_probe(architecture: Architecture, kind: FormatFixture) -> Vec<u8> 
             expect(&mut c, 18);
         }
         FormatFixture::InvalidFormat => {
-            wide_text(&mut data, 0x2a00, "%n");
+            // msvcrt stops at %n with -1; floating-point conversions remain unmodeled.
+            wide_text(&mut data, 0x2a00, "%f");
             invoke(&mut c, wide, base, 2, &[V(out), V(16), V(fmt), V(list)]);
         }
         FormatFixture::BadFormat => invoke(&mut c, wide, base, 2, &[V(out), V(16), V(1), V(list)]),
         FormatFixture::BadOutput => invoke(&mut c, wide, base, 2, &[V(1), V(16), V(fmt), V(list)]),
+        // msvcrt copies an isolated surrogate unit from the format or a %c argument.
         FormatFixture::MalformedUtf16 => {
             data[0x1c00..0x1c04].copy_from_slice(&[0, 0xd8, 0, 0]);
+            poison(&mut c, wide, out);
             invoke(&mut c, wide, base, 2, &[V(out), V(16), V(fmt), V(list)]);
+            expect(&mut c, 1);
+            bytes(&mut c, wide, out, &[0, 0xd8, 0, 0]);
         }
         FormatFixture::SurrogateChar => {
             wide_text(&mut data, 0x2a00, "%c");
@@ -334,7 +343,10 @@ pub fn format_probe(architecture: Architecture, kind: FormatFixture) -> Vec<u8> 
             } else {
                 put32(&mut data, 0x1e00, 0xd800);
             }
+            poison(&mut c, wide, out);
             invoke(&mut c, wide, base, 2, &[V(out), V(16), V(fmt), V(list)]);
+            expect(&mut c, 1);
+            bytes(&mut c, wide, out, &[0, 0xd8, 0, 0]);
         }
     }
     if wide {

@@ -1,5 +1,13 @@
 # Native PE session checkpoint
 
+## Buffer printf formatters
+
+The rebuilt release at `output/rust-pe-batch2-20261207/` closes 1531 contracts and leaves 1059 open.
+The new rows are the msvcrt, ucrtbase, user32 and shlwapi buffer formatters, rendered by a
+new printf engine in `emumee-core/src/printf.rs`. Every expected value comes from the
+installed Windows: each guest has a native twin that exits 1 on the installed x86 and x64
+libraries.
+
 ## Virtual memory, handles, process queries, lstrcmp, Global/Local and modules
 
 The rebuilt release at `output/rust-pe-batch1-20261207/` closes 1495 contracts and leaves 1095 open.

@@ -8,9 +8,9 @@ $null=New-Item -ItemType Directory -Path $root
 $cases=@(
  @{name='wide-console'},@{name='wide-stream'},@{name='wide-buffer'},@{name='equal'},@{name='truncate'},
  @{name='secure'},@{name='secure-truncate'},@{name='common-wide'},@{name='common-narrow'},@{name='integer64'},
- @{name='invalid-format';error='*conversion is not modeled*'},@{name='invalid-option';error='*locale or common formatting options*'},
- @{name='bad-format';error='*unreadable guest format/string*'},@{name='bad-output';error='*lacks permission*'},
- @{name='malformed-utf16';error='*malformed UTF16*'},@{name='surrogate-char';error='*isolated UTF16 surrogate*'}
+ @{name='malformed-utf16'},@{name='surrogate-char'},
+ @{name='invalid-format';error='*conversions are not modeled*'},@{name='invalid-option';error='*locale or common formatting options*'},
+ @{name='bad-format';error='*unreadable guest format/string*'},@{name='bad-output';error='*lacks permission*'}
 )
 $records=@()
 foreach($arch in @('x86','x64')){foreach($case in $cases){
@@ -46,6 +46,6 @@ foreach($arch in @('x86','x64')){foreach($case in $cases){
  }
 }}
 $records|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $root 'verification.json') -Encoding utf8NoBOM
-if($records.Count -ne 52){throw 'CRT formatting control count mismatch.'}
+if($records.Count -ne 56){throw 'CRT formatting control count mismatch.'}
 Write-Output "Verified $($records.Count) contained CRT formatting/varargs/buffer/count/console/refusal/budget controls."
 $global:LASTEXITCODE=0

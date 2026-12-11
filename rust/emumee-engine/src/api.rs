@@ -668,7 +668,7 @@ fn definition(architecture: Architecture, module: &str, name: &str) -> Binding {
     if let Some((call, count, returns)) = crt_format::definition(architecture, module, name) {
         binding.model = Model::CrtFormat(call);
         binding.count = count;
-        binding.convention = C::Cdecl;
+        binding.convention = crt_format::convention(name);
         binding.returns = returns;
         return binding;
     }

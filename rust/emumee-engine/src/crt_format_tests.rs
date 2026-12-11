@@ -14,6 +14,8 @@ fn bounded_crt_formatters_preserve_guest_counts_truncation_varargs_errno_and_con
             F::CommonWide,
             F::CommonNarrow,
             F::Integer64,
+            F::MalformedUtf16,
+            F::SurrogateChar,
         ] {
             let result = run_api_fixture(architecture, ApiFixture::Format(kind), 3000).unwrap();
             assert_eq!(result.error, None, "{architecture:?} {kind:?}: {result:#?}");
@@ -54,12 +56,10 @@ fn bounded_crt_formatters_preserve_guest_counts_truncation_varargs_errno_and_con
 fn unsupported_crt_formats_options_memory_and_surrogates_do_not_write_console() {
     for architecture in [Architecture::X86, Architecture::X64] {
         for (kind, reason) in [
-            (F::InvalidFormat, "conversion is not modeled"),
+            (F::InvalidFormat, "conversions are not modeled"),
             (F::InvalidOption, "locale or common formatting options"),
             (F::BadFormat, "unreadable guest format/string"),
             (F::BadOutput, "lacks permission"),
-            (F::MalformedUtf16, "malformed UTF16"),
-            (F::SurrogateChar, "isolated UTF16 surrogate"),
         ] {
             let result = run_api_fixture(architecture, ApiFixture::Format(kind), 3000).unwrap();
             assert!(

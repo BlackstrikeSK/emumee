@@ -84,6 +84,7 @@ CHECKERS = {
     'emumee.native-semantic.lstrcmp.v1': 'native_pe_semantic_lstrcmp',
     'emumee.native-semantic.global-local.v1': 'native_pe_semantic_global_local',
     'emumee.native-semantic.module-loader.v1': 'native_pe_semantic_module_loader',
+    'emumee.native-semantic.buffer-printf.v1': 'native_pe_semantic_buffer_printf',
 }
 
 

@@ -53,6 +53,8 @@ class ScriptFamily:
         self.negative = negative
         self.artifacts_allowed = artifacts_allowed
         exports = scripts.EXPORTS
+        # A family may give its native twin its own entry; the contained sample is unchanged.
+        self.twin = getattr(scripts, 'twin', twin)
         assert set(changes) | self.models == set(exports) and not set(changes) & self.models
 
     # Cases ---------------------------------------------------------------------------------------------
@@ -102,7 +104,7 @@ class ScriptFamily:
         sample = directory / 'sample.exe'
         assert sample.read_bytes() == image, name
         assert load(directory / 'specification.json') == case
-        assert (directory / 'native.exe').read_bytes() == twin(image, case['width'])
+        assert (directory / 'native.exe').read_bytes() == self.twin(image, case['width'])
         native = native_exit(directory / 'native.exe')
         assert native == 1, (name, 'native', native, self.label(script, native))
         receipt = load(root / 'bundle/rust-worker-build.json')
@@ -134,7 +136,7 @@ class ScriptFamily:
             image = self.scripts.build(case, headers[case['width']]).finish()
             sample = directory / 'sample.exe'
             sample.write_bytes(image)
-            (directory / 'native.exe').write_bytes(twin(image, case['width']))
+            (directory / 'native.exe').write_bytes(self.twin(image, case['width']))
             atomic_write(directory / 'specification.json', json.dumps(case, indent=2) + '\n')
             completed = subprocess.run(
                 [str(root / 'bundle/emumee-rs.exe'), 'run', str(sample), '--output', str(directory / 'run'),
@@ -220,8 +222,9 @@ class ScriptFamily:
             spec = self.scripts.EXPORTS[export]
             dispatch = row['rust_dispatch']
             assert dispatch['dispatch'] == 'model' and dispatch['callable'] is True, (export, dispatch)
+            argc = spec['argc'][row['architecture']] if isinstance(spec['argc'], dict) else spec['argc']
             assert (dispatch['convention'], dispatch['argc'], dispatch['return_type']) == (
-                spec.get('convention', 'stdcall'), spec['argc'], spec.get('returns', 'u32')), (export, dispatch)
+                spec.get('convention', 'stdcall'), argc, spec.get('returns', 'u32')), (export, dispatch)
             assert {ref['source'] for ref in row['reference_sources']} <= set(sources), export
             claim = {field: row[field] for field in ('module', 'export', 'kind', 'architecture', 'source_fingerprint')}
             model = export in self.models

@@ -4,6 +4,7 @@ use super::*;
 use emumee_core::crt_format::{
     self as format, Assignment, BufferMode, Format, FormatError, Profile, Reader,
 };
+use emumee_core::printf::{self, Bound, Dialect};
 const OWNER: u64 = 1024;
 #[derive(Clone, Debug, Serialize)]
 pub struct KernelFormatObservation {
@@ -70,14 +71,55 @@ pub(super) enum Call {
     WideConsole(bool),
     WideBuffer,
     Secure(bool),
-    CommonWide,
     CommonNarrow,
     KernelDebug,
-    NarrowBuffer { bounded: bool, list: bool },
     NarrowConsole(bool),
-    WideLegacyBuffer,
-    CommonNarrowBuffer,
     Scan,
+    Windows(Api),
+}
+/// How a user-mode formatter bounds its output.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Shape {
+    /// sprintf and wsprintf: (buffer, format, ...).
+    Unbounded,
+    /// msvcrt _snprintf family: (buffer, size_t count, format, ...).
+    Counted,
+    /// shlwapi wnsprintf: (buffer, int count, format, ...).
+    Shlwapi,
+    /// msvcrt swprintf_s: (buffer, size, format, ...).
+    Secure,
+    /// msvcrt _snwprintf_s: (buffer, size, count, format, ...).
+    SecureCounted,
+    /// ucrt __stdio_common_vs*printf: (options, buffer, count, format, locale, list).
+    Common,
+}
+/// One user-mode formatter, rendered with the dialect its DLL implements.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Api {
+    dialect: Dialect,
+    wide: bool,
+    list: bool,
+    shape: Shape,
+}
+const fn api(dialect: Dialect, wide: bool, list: bool, shape: Shape) -> Call {
+    Call::Windows(Api {
+        dialect,
+        wide,
+        list,
+        shape,
+    })
+}
+/// The va_list spellings of user32 and shlwapi are WINAPI; every other
+/// formatter is cdecl.
+pub(super) fn convention(name: &str) -> C {
+    if matches!(
+        name,
+        "wvsprintfA" | "wvsprintfW" | "wvnsprintfA" | "wvnsprintfW"
+    ) {
+        C::Stdcall
+    } else {
+        C::Cdecl
+    }
 }
 pub(super) fn definition(
     architecture: Architecture,
@@ -94,11 +136,15 @@ pub(super) fn definition(
         "DbgPrintEx" if kernel => (Call::KernelDebug, 3, T::U32),
         "wprintf" if legacy => (Call::WideConsole(false), 1, T::U32),
         "fwprintf" if legacy => (Call::WideConsole(true), 2, T::U32),
-        "_vsnwprintf" if legacy => (Call::WideBuffer, 4, T::U32),
-        "swprintf_s" if legacy => (Call::Secure(false), 3, T::U32),
-        "_snwprintf_s" if legacy => (Call::Secure(true), 4, T::U32),
+        "_vsnwprintf" if legacy => (api(Dialect::Msvcrt, true, true, Shape::Counted), 4, T::U32),
+        "swprintf_s" if legacy => (api(Dialect::Secure, true, false, Shape::Secure), 3, T::U32),
+        "_snwprintf_s" if legacy => (
+            api(Dialect::Secure, true, false, Shape::SecureCounted),
+            4,
+            T::U32,
+        ),
         "__stdio_common_vswprintf" | "_o___stdio_common_vswprintf" if common => (
-            Call::CommonWide,
+            api(Dialect::Ucrt { legacy_wide: false }, true, true, Shape::Common),
             if architecture == Architecture::X86 {
                 7
             } else {
@@ -116,7 +162,7 @@ pub(super) fn definition(
             T::U32,
         ),
         "__stdio_common_vsprintf" | "_o___stdio_common_vsprintf" if common || legacy => (
-            Call::CommonNarrowBuffer,
+            api(Dialect::Ucrt { legacy_wide: false }, false, true, Shape::Common),
             if architecture == Architecture::X86 {
                 7
             } else {
@@ -124,52 +170,26 @@ pub(super) fn definition(
             },
             T::U32,
         ),
-        // sprintf writes as much as the rendered text needs; the counted forms
-        // stop at their capacity and report truncation with -1.
-        "sprintf" if legacy => (
-            Call::NarrowBuffer {
-                bounded: false,
-                list: false,
-            },
-            2,
-            T::U32,
-        ),
-        "_snprintf" if legacy => (
-            Call::NarrowBuffer {
-                bounded: true,
-                list: false,
-            },
-            3,
-            T::U32,
-        ),
-        "_vsnprintf" if legacy => (
-            Call::NarrowBuffer {
-                bounded: true,
-                list: true,
-            },
-            4,
-            T::U32,
-        ),
-        "_snwprintf" if legacy => (Call::WideLegacyBuffer, 3, T::U32),
-        // shlwapi's bounded sprintf family shares the counted formatter. Both
-        // spellings are WINAPIV (cdecl), so the common-buffer path applies.
-        "wnsprintfA" if module == "shlwapi" => (
-            Call::NarrowBuffer {
-                bounded: true,
-                list: false,
-            },
-            3,
-            T::U32,
-        ),
-        "wnsprintfW" if module == "shlwapi" => (Call::WideLegacyBuffer, 3, T::U32),
-        "wvnsprintfA" if module == "shlwapi" => (
-            Call::NarrowBuffer {
-                bounded: true,
-                list: true,
-            },
-            4,
-            T::U32,
-        ),
+        "sprintf" if legacy => (api(Dialect::Msvcrt, false, false, Shape::Unbounded), 2, T::U32),
+        "_snprintf" if legacy => (api(Dialect::Msvcrt, false, false, Shape::Counted), 3, T::U32),
+        "_vsnprintf" if legacy => (api(Dialect::Msvcrt, false, true, Shape::Counted), 4, T::U32),
+        "_snwprintf" if legacy => (api(Dialect::Msvcrt, true, false, Shape::Counted), 3, T::U32),
+        "wnsprintfA" | "wnsprintfW" | "wvnsprintfA" | "wvnsprintfW" if module == "shlwapi" => {
+            let list = name.starts_with("wv");
+            (
+                api(Dialect::Shlwapi, name.ends_with('W'), list, Shape::Shlwapi),
+                if list { 4 } else { 3 },
+                T::U32,
+            )
+        }
+        "wsprintfA" | "wsprintfW" | "wvsprintfA" | "wvsprintfW" if module == "user32" => {
+            let list = name.starts_with("wv");
+            (
+                api(Dialect::User32, name.ends_with('W'), list, Shape::Unbounded),
+                if list { 3 } else { 2 },
+                T::U32,
+            )
+        }
         // Direct variadic narrow output, the counterpart of the wide spellings.
         "printf" if legacy => (Call::NarrowConsole(false), 1, T::U32),
         "fprintf" if legacy => (Call::NarrowConsole(true), 2, T::U32),
@@ -284,12 +304,6 @@ fn rendered(
         index: 0,
     };
     Ok(parsed.render(&mut reader, engine.get_data().architecture.width())?)
-}
-/// The common formatting entry points carry an all-ones count for the
-/// unbounded sprintf and vsprintf spellings, which the C contract defines as
-/// "write as much as the result needs".
-fn unbounded(count: u64) -> bool {
-    count == u64::MAX || count == u64::from(u32::MAX)
 }
 fn common(args: &[u64], architecture: Architecture) -> (u64, &[u64]) {
     if architecture == Architecture::X86 {
@@ -461,29 +475,6 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                 )),
             )
         }
-        Call::CommonWide => {
-            let (options, args) = common(args, architecture);
-            ensure!(
-                options & !3 == 0 && args[3] == 0,
-                "CRT formatting profile unsupported: locale or common formatting options"
-            );
-            ensure!(
-                args[4] != 0,
-                "CRT formatting profile unsupported: null variadic list"
-            );
-            let value = rendered(
-                engine,
-                args[2],
-                Profile::WideBuffer,
-                Arguments::List(args[4]),
-            )?;
-            let count = if unbounded(args[1]) {
-                value.encode_utf16().count() as u64 + 1
-            } else {
-                args[1]
-            };
-            output(engine, args[0], count, &value, BufferMode::Legacy, None)
-        }
         Call::CommonNarrow => {
             let (options, args) = common(args, architecture);
             ensure!(
@@ -578,65 +569,11 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             }
             Ok(result)
         }
-        Call::NarrowBuffer { bounded, list } => {
-            let format_index = if bounded { 2 } else { 1 };
-            let source = if list {
-                ensure!(
-                    args[3] != 0,
-                    "CRT formatting profile unsupported: null variadic list"
-                );
-                Arguments::List(args[3])
-            } else {
-                Arguments::Direct(format_index + 1)
-            };
-            let value = rendered(engine, args[format_index], Profile::NarrowConsole, source)?;
-            // Unbounded sprintf is capacity equal to the rendered length plus
-            // its terminator, which is the contract the caller promises.
-            let count = if bounded {
-                args[1]
-            } else {
-                value.len() as u64 + 1
-            };
-            narrow_output(engine, args[0], count, &value, BufferMode::Legacy)
-        }
-        Call::WideLegacyBuffer => {
-            let value = rendered(engine, args[2], Profile::WideBuffer, Arguments::Direct(3))?;
-            output(
-                engine,
-                args[0],
-                args[1],
-                &value,
-                BufferMode::Legacy,
-                Some(("_snwprintf", args[2])),
-            )
-        }
-        Call::CommonNarrowBuffer => {
-            let (options, args) = common(args, architecture);
-            ensure!(
-                options & !3 == 0 && args[3] == 0,
-                "CRT formatting profile unsupported: locale or common formatting options"
-            );
-            ensure!(
-                args[4] != 0,
-                "CRT formatting profile unsupported: null variadic list"
-            );
-            let value = rendered(
-                engine,
-                args[2],
-                Profile::NarrowConsole,
-                Arguments::List(args[4]),
-            )?;
-            let count = if unbounded(args[1]) {
-                value.len() as u64 + 1
-            } else {
-                args[1]
-            };
-            narrow_output(engine, args[0], count, &value, BufferMode::Legacy)
-        }
         // sscanf assigns through guest pointers taken from the ordinary variadic
         // slots. Every destination is checked before anything is written, so a
         // refused assignment leaves earlier ones in place exactly as the
         // conversion order produced them.
+        Call::Windows(api) => windows(engine, args, api),
         Call::Scan => {
             ensure!(
                 args[0] != 0 && args[1] != 0,
@@ -687,24 +624,157 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
         }
     }
 }
-/// Writes one narrow formatted result, mirroring the wide planner: nothing is
-/// written until the plan and the destination have both been checked.
-fn narrow_output(
-    engine: &mut Unicorn<Trace>,
-    buffer: u64,
-    count: u64,
-    value: &str,
-    mode: BufferMode,
-) -> Result<u64> {
-    ensure!(
-        buffer != 0 && count > 0 && count <= format::MAX_OUTPUT as u64,
-        "CRT formatting profile unsupported: invalid narrow output destination/capacity"
-    );
-    let plan = format::narrow_buffer(value, count as usize, mode)?;
-    require(engine, buffer, plan.bytes.len() as u64, P::WRITE)?;
-    let effect = crate::cpu::write(engine, buffer, &plan.bytes);
-    super::kernel_rtl::format_write_result(engine, effect)?;
-    Ok(plan.result as u32 as u64)
+
+/// Reads a NUL-terminated guest string as units of its width.
+fn units(engine: &Unicorn<Trace>, address: u64, wide: bool) -> format::Result<Vec<u16>> {
+    if address == 0 {
+        return Err(FormatError("null format or string pointer is not modeled"));
+    }
+    let width = if wide { 2 } else { 1 };
+    let mut units = Vec::new();
+    for index in 0..format::MAX_FORMAT {
+        let at = address
+            .checked_add((index * width) as u64)
+            .ok_or(FormatError("guest string pointer overflow"))?;
+        let unit = read(engine, at, width as u64)
+            .map_err(|_| FormatError("unreadable guest format/string memory"))?;
+        let unit = if wide {
+            u16::from_le_bytes([unit[0], unit[1]])
+        } else {
+            u16::from(unit[0])
+        };
+        if unit == 0 {
+            return Ok(units);
+        }
+        units.push(unit);
+    }
+    Err(FormatError("guest format/string exceeds string limit"))
+}
+impl printf::Arguments for GuestArguments<'_, '_> {
+    fn next(&mut self) -> format::Result<u64> {
+        Reader::next(self)
+    }
+    fn narrow(&self, address: u64) -> format::Result<Vec<u8>> {
+        Ok(units(self.engine, address, false)?
+            .into_iter()
+            .map(|unit| unit as u8)
+            .collect())
+    }
+    fn wide(&self, address: u64) -> format::Result<Vec<u16>> {
+        units(self.engine, address, true)
+    }
+}
+/// Formats one user-mode call with its DLL's dialect and writes the planned
+/// result. Nothing is written until the whole destination is known writable.
+fn windows(engine: &mut Unicorn<Trace>, args: &[u64], api: Api) -> Result<u64> {
+    let architecture = engine.get_data().architecture;
+    let pointer_width = architecture.width();
+    let (options, rest) = if api.shape == Shape::Common {
+        common(args, architecture)
+    } else {
+        (0, args)
+    };
+    let (buffer, bound, format_index) = match api.shape {
+        Shape::Unbounded => (
+            rest[0],
+            Bound::Unbounded {
+                limit: (api.dialect == Dialect::User32).then_some(1024),
+            },
+            1,
+        ),
+        Shape::Counted => (rest[0], Bound::Legacy(rest[1]), 2),
+        Shape::Shlwapi => (rest[0], Bound::Shlwapi(rest[1] as u32 as i32 as i64), 2),
+        Shape::Secure => (
+            rest[0],
+            Bound::Secure {
+                size: rest[1],
+                count: None,
+                truncate: false,
+            },
+            2,
+        ),
+        Shape::SecureCounted => {
+            let truncate = rest[2]
+                == if pointer_width == 4 {
+                    u64::from(u32::MAX)
+                } else {
+                    u64::MAX
+                };
+            (
+                rest[0],
+                Bound::Secure {
+                    size: rest[1],
+                    count: (!truncate).then_some(rest[2]),
+                    truncate,
+                },
+                3,
+            )
+        }
+        Shape::Common => {
+            ensure!(
+                options & !7 == 0 && rest[3] == 0,
+                "CRT formatting profile unsupported: locale or common formatting options"
+            );
+            let count = if pointer_width == 4 && rest[1] == u64::from(u32::MAX) {
+                u64::MAX
+            } else {
+                rest[1]
+            };
+            (rest[0], Bound::Ucrt { count, options }, 2)
+        }
+    };
+    let dialect = match api.dialect {
+        Dialect::Ucrt { .. } => Dialect::Ucrt {
+            legacy_wide: options & 4 != 0,
+        },
+        other => other,
+    };
+    let format_units = units(engine, rest[format_index], api.wide)?;
+    let source = if api.list {
+        let list = rest[if api.shape == Shape::Common { 4 } else { format_index + 1 }];
+        ensure!(
+            list != 0,
+            "CRT formatting profile unsupported: null variadic list"
+        );
+        Arguments::List(list)
+    } else {
+        // Direct slots follow the fixed arguments; x86 common options take two.
+        Arguments::Direct(format_index + 1)
+    };
+    let mut reader = GuestArguments {
+        engine,
+        source,
+        index: 0,
+    };
+    let rendered = printf::render(&format_units, api.wide, dialect, pointer_width, &mut reader)?;
+    let write = printf::plan(rendered, bound, buffer != 0)?;
+    let unit = if api.wide { 2 } else { 1 };
+    let mut bytes = Vec::with_capacity(write.units.len() * unit);
+    for value in &write.units {
+        if api.wide {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        } else {
+            bytes.push(*value as u8);
+        }
+    }
+    if !bytes.is_empty() {
+        require(engine, buffer, bytes.len() as u64, P::WRITE)?;
+    }
+    if let Some((offset, _)) = write.extra {
+        require(engine, buffer + (offset * unit) as u64, unit as u64, P::WRITE)?;
+    }
+    if let Some((offset, value)) = write.extra {
+        let last = if api.wide {
+            value.to_le_bytes().to_vec()
+        } else {
+            vec![value as u8]
+        };
+        crate::cpu::write(engine, buffer + (offset * unit) as u64, &last)?;
+    }
+    if !bytes.is_empty() {
+        crate::cpu::write(engine, buffer, &bytes)?;
+    }
+    Ok(write.result as i32 as u32 as u64)
 }
 
 #[cfg(test)]

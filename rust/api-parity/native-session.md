@@ -1,5 +1,14 @@
 # Native PE session checkpoint
 
+## NLS conversions, case mappings and character types
+
+The rebuilt release at `output/rust-pe-batch3-20261212/` closes 1541 contracts and leaves 1049 open.
+The new rows are kernel32 MultiByteToWideChar, LCMapStringA/W/Ex and GetStringTypeA, now
+backed by tables measured on the installed Windows in `emumee-core/src/nls.rs`. Case
+mappings share the per-process sort table load with lstrcmp. Every expected value comes
+from the installed Windows: each guest has a native twin that exits 1 on the installed
+x86 and x64 libraries.
+
 ## Buffer printf formatters
 
 The rebuilt release at `output/rust-pe-batch2-20261207/` closes 1531 contracts and leaves 1059 open.

@@ -342,8 +342,9 @@ pub(super) struct ApiState {
     pub user_sync: emumee_core::user_sync::Dispatcher,
     pub user_callbacks: user_callbacks::State,
     pub winstrings: Vec<String>,
-    /// Whether a string comparison has run; Windows' first one in a process
-    /// clears the last error while it loads the sort tables.
+    /// Whether Windows' sort tables are loaded. The first string comparison
+    /// in a process, or the first case mapping that needs them, clears the
+    /// last error while it loads them.
     pub sort_tables_loaded: bool,
     pub kernel_formatting: crt_format::KernelFormatting,
     pub console: console::State,

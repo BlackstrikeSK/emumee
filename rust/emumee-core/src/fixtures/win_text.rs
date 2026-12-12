@@ -240,7 +240,8 @@ pub fn win_text_probe(arch: Architecture, kind: WinTextFixture) -> Vec<u8> {
             );
         }
         WinTextFixture::BadType => {
-            root.call(0, &[V(0), V(2), V(at(DIGITS)), V(3), V(at(TYPES))]);
+            // CT_CTYPE1 for Russian, whose ANSI code page (1251) is not modeled.
+            root.call(0, &[V(0x419), V(1), V(at(DIGITS)), V(3), V(at(TYPES))]);
         }
         WinTextFixture::BadFlags => {
             root.call(

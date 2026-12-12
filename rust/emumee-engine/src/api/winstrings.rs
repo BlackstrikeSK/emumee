@@ -56,8 +56,10 @@ pub(super) enum Call {
         locale: bool,
         narrow: bool,
     },
+    AnsiType,
     MapString {
         wide: bool,
+        ex: bool,
     },
     Ipv4Text,
     Crc32,
@@ -210,14 +212,7 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T, C)
         // GetStringTypeA takes a locale first and a narrow string.
         // GetStringTypeWA and GetStringTypeWW keep the W signature and carry a
         // narrow or wide string respectively.
-        "GetStringTypeA" if strings => (
-            Call::CharType {
-                locale: true,
-                narrow: true,
-            },
-            5,
-            T::U32,
-        ),
+        "GetStringTypeA" if strings => (Call::AnsiType, 5, T::U32),
         "GetStringTypeWA" if strings => (
             Call::CharType {
                 locale: false,
@@ -234,11 +229,32 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T, C)
             4,
             T::U32,
         ),
-        "LCMapStringA" if strings => (Call::MapString { wide: false }, 6, T::U32),
-        "LCMapStringW" if strings => (Call::MapString { wide: true }, 6, T::U32),
-        // LCMapStringEx keeps the same first six parameters and adds version,
-        // reserved and sort-handle arguments this profile does not use.
-        "LCMapStringEx" if strings => (Call::MapString { wide: true }, 9, T::U32),
+        "LCMapStringA" if strings => (
+            Call::MapString {
+                wide: false,
+                ex: false,
+            },
+            6,
+            T::U32,
+        ),
+        "LCMapStringW" if strings => (
+            Call::MapString {
+                wide: true,
+                ex: false,
+            },
+            6,
+            T::U32,
+        ),
+        // LCMapStringEx takes a locale name and adds version, reserved and
+        // sort-handle arguments.
+        "LCMapStringEx" if strings => (
+            Call::MapString {
+                wide: true,
+                ex: true,
+            },
+            9,
+            T::U32,
+        ),
         "RtlIpv4AddressToStringExW" if module == "ntdll" => (Call::Ipv4Text, 4, T::U32),
         "RtlComputeCrc32" if module == "ntdll" => (Call::Crc32, 3, T::U32),
         _ => return None,
@@ -766,7 +782,8 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             put(engine, args[0], &b)?;
             1
         }
-        Call::Convert(wide) => convert(engine, args, wide)?,
+        Call::Convert(false) => to_wide(engine, args)?,
+        Call::Convert(true) => convert(engine, args, true)?,
         Call::Oem => {
             let capacity = args[1] as u32 as usize;
             let count = args[4] as u32 as usize;
@@ -999,10 +1016,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
                     .collect::<Vec<_>>()
                     .cmp(&right.encode_utf16().collect::<Vec<_>>())
             };
-            let apis = &mut engine.get_data_mut().apis;
-            if !std::mem::replace(&mut apis.sort_tables_loaded, true) {
-                apis.last_error = 0;
-            }
+            load_sort_tables(engine);
             match order {
                 std::cmp::Ordering::Less => u64::from(u32::MAX),
                 std::cmp::Ordering::Equal => 0,
@@ -1117,60 +1131,8 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             engine.get_data_mut().apis.last_error = 0;
             1
         }
-        // Only the invariant case mappings are modeled; sort keys, normalization
-        // and width folding stop explicitly rather than inventing an ordering.
-        Call::MapString { wide } => {
-            let base = 0;
-            let flags = args[base + 1] as u32;
-            let count = args[base + 3] as i32;
-            let capacity = args[base + 5] as i32;
-            const LOWER: u32 = 0x100;
-            const UPPER: u32 = 0x200;
-            ensure!(
-                flags == LOWER || flags == UPPER,
-                "LCMapString flags 0x{flags:x} are not modeled"
-            );
-            if count == 0 || count < -1 || capacity < 0 || capacity > LIMIT as i32 {
-                return Ok(fail(engine, 87));
-            }
-            let Some(source) = text(engine, args[base + 2], count, wide) else {
-                return Ok(fail(engine, 87));
-            };
-            let mapped = if flags == UPPER {
-                source.to_uppercase()
-            } else {
-                source.to_lowercase()
-            };
-            let units: Vec<u16> = mapped.encode_utf16().collect();
-            // Windows copies the terminator only when the source length was
-            // determined by scanning for one.
-            let produced = units.len() + usize::from(count < 0);
-            if capacity == 0 {
-                engine.get_data_mut().apis.last_error = 0;
-                return Ok(produced as u64);
-            }
-            if produced > capacity as usize || args[base + 4] == 0 {
-                return Ok(fail(engine, 122));
-            }
-            let mut bytes = Vec::with_capacity(produced * if wide { 2 } else { 1 });
-            for unit in &units {
-                if wide {
-                    bytes.extend(unit.to_le_bytes());
-                } else {
-                    ensure!(
-                        *unit <= 0x7f,
-                        "LCMapString narrow mapping outside invariant ASCII is not modeled"
-                    );
-                    bytes.push(*unit as u8);
-                }
-            }
-            if count < 0 {
-                bytes.extend(std::iter::repeat_n(0, if wide { 2 } else { 1 }));
-            }
-            put(engine, args[base + 4], &bytes)?;
-            engine.get_data_mut().apis.last_error = 0;
-            produced as u64
-        }
+        Call::AnsiType => string_type(engine, args)?,
+        Call::MapString { wide, ex } => map_string(engine, args, wide, ex)?,
         // RtlIpv4AddressToStringExW returns NTSTATUS. A null address or length
         // pointer fails first; a short capacity then reports the required
         // length, even for a null string; only then does a null string fail.
@@ -1366,4 +1328,279 @@ fn word_sort(left: &[u8], right: &[u8], fold: bool) -> std::cmp::Ordering {
             }
         })
         .then_with(|| left.special.cmp(&right.special))
+}
+/// Fail with `error` and record why the model stops there.
+fn refuse(engine: &mut Unicorn<Trace>, reason: &str, error: u32) -> u64 {
+    let failed = fail(engine, error);
+    unsupported(engine, reason, failed)
+}
+/// The ANSI code page behind a narrow NLS call's locale. Only locales whose
+/// ANSI code page is 1252 are modeled; the default locales resolve to the
+/// modeled ANSI code page, which is also 1252.
+fn ansi_1252_locale(lcid: u32) -> bool {
+    matches!(
+        lcid,
+        0 | 0x0400
+            | 0x0800
+            | 0x007f
+            | 0x0406
+            | 0x0407
+            | 0x0409
+            | 0x040a
+            | 0x040b
+            | 0x040c
+            | 0x040f
+            | 0x0410
+            | 0x0413
+            | 0x0414
+            | 0x0416
+            | 0x041d
+            | 0x0807
+            | 0x0809
+            | 0x080a
+            | 0x080c
+            | 0x0813
+            | 0x0816
+            | 0x0c07
+            | 0x0c09
+            | 0x0c0a
+            | 0x0c0c
+            | 0x1009
+            | 0x100c
+    )
+}
+/// Source bytes of a narrow or wide NLS input: a negative count reads up to and
+/// including the terminator.
+fn nls_source(engine: &Unicorn<Trace>, at: u64, count: i32, wide: bool) -> Option<Vec<u8>> {
+    let mut bytes = raw(engine, at, count.max(-1), wide)?;
+    if count < 0 {
+        bytes.extend(if wide {
+            [0, 0].as_slice()
+        } else {
+            [0].as_slice()
+        });
+    }
+    Some(bytes)
+}
+/// MultiByteToWideChar as measured on Windows 11. Parameter errors come
+/// before code page and flag errors. A short buffer receives the units that
+/// fit before the call fails, and a success leaves the last error alone.
+fn to_wide(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
+    use emumee_core::nls::{SingleByte, utf8_to_utf16};
+    const STRICT: u32 = 8;
+    let (page, flags, source, destination) = (args[0] as u32, args[1] as u32, args[2], args[4]);
+    let (count, capacity) = (args[3] as i32, args[5] as i32);
+    if source == 0 || count == 0 || capacity < 0 || capacity > 0 && destination == 0 {
+        return Ok(fail(engine, 87));
+    }
+    if count > LIMIT as i32 || capacity > LIMIT as i32 * 4 {
+        return Ok(refuse(
+            engine,
+            "MultiByteToWideChar: input beyond bounded work",
+            87,
+        ));
+    }
+    // CP_ACP and CP_THREAD_ACP are the modeled ANSI code page and CP_OEMCP the
+    // modeled OEM code page.
+    let single = match page {
+        0 | 3 | 1252 => Some(SingleByte::Ansi1252),
+        1 | 437 => Some(SingleByte::Oem437),
+        850 => Some(SingleByte::Oem850),
+        65001 => None,
+        _ => {
+            return Ok(refuse(
+                engine,
+                "MultiByteToWideChar: unmodeled code page",
+                87,
+            ));
+        }
+    };
+    if flags & !0xf != 0 || single.is_some() && flags & 3 == 3 {
+        return Ok(fail(engine, 1004));
+    }
+    // UTF-8 ignores MB_PRECOMPOSED, MB_COMPOSITE and MB_USEGLYPHCHARS.
+    if single.is_some() && flags & 6 != 0 {
+        return Ok(refuse(
+            engine,
+            "MultiByteToWideChar: MB_COMPOSITE and MB_USEGLYPHCHARS are not modeled",
+            1004,
+        ));
+    }
+    let Some(bytes) = nls_source(engine, source, count, false) else {
+        return Ok(fail(engine, 87));
+    };
+    let (units, invalid) = match single {
+        Some(single) => (
+            bytes
+                .iter()
+                .map(|&b| single.table()[usize::from(b)])
+                .collect(),
+            false,
+        ),
+        None => utf8_to_utf16(&bytes),
+    };
+    let refused = invalid && flags & STRICT != 0;
+    if capacity == 0 {
+        return Ok(if refused {
+            fail(engine, 1113)
+        } else {
+            units.len() as u64
+        });
+    }
+    let room = capacity as u64 * 2;
+    if destination < source + bytes.len() as u64 && source < destination.saturating_add(room) {
+        return Ok(fail(engine, 87));
+    }
+    let written = units.len().min(capacity as usize);
+    let out: Vec<u8> = units[..written]
+        .iter()
+        .flat_map(|u| u.to_le_bytes())
+        .collect();
+    if !accessible(engine, destination, out.len(), P::WRITE) {
+        return Ok(fail(engine, 998));
+    }
+    put(engine, destination, &out)?;
+    Ok(if units.len() > written {
+        fail(engine, 122)
+    } else if refused {
+        fail(engine, 1113)
+    } else {
+        units.len() as u64
+    })
+}
+/// GetStringTypeA as measured on Windows 11: one word per source byte from
+/// the locale's ANSI code page tables. Parameter errors come before the
+/// information-type error, and a success leaves the last error alone.
+fn string_type(engine: &mut Unicorn<Trace>, args: &[u64]) -> Result<u64> {
+    use emumee_core::nls::{CTYPE1_1252, CTYPE2_1252, CTYPE3_1252};
+    let (lcid, kind, source, out) = (args[0] as u32, args[1] as u32, args[2], args[4]);
+    let count = args[3] as i32;
+    if source == 0 || count == 0 || out == 0 {
+        return Ok(fail(engine, 87));
+    }
+    if !ansi_1252_locale(lcid) {
+        bail!("GetStringTypeA: locale outside the modeled code page 1252 locales");
+    }
+    let Some(bytes) = nls_source(engine, source, count, false) else {
+        return Ok(fail(engine, 87));
+    };
+    let length = bytes.len() as u64 * 2;
+    if out < source + bytes.len() as u64 && source < out.saturating_add(length) {
+        return Ok(fail(engine, 87));
+    }
+    let table = match kind {
+        1 => &CTYPE1_1252,
+        2 => &CTYPE2_1252,
+        4 => &CTYPE3_1252,
+        _ => return Ok(fail(engine, 1004)),
+    };
+    let words: Vec<u8> = bytes
+        .iter()
+        .flat_map(|&b| table[usize::from(b)].to_le_bytes())
+        .collect();
+    if !accessible(engine, out, words.len(), P::WRITE) {
+        return Ok(fail(engine, 998));
+    }
+    put(engine, out, &words)?;
+    Ok(1)
+}
+/// LCMapStringA, LCMapStringW and LCMapStringEx case mappings with Windows'
+/// own tables. Parameter errors come before flag errors. LCMapStringA fills a
+/// short buffer before failing, the wide spellings write nothing, and a
+/// success leaves the last error alone. Other mappings stop explicitly.
+fn map_string(engine: &mut Unicorn<Trace>, args: &[u64], wide: bool, ex: bool) -> Result<u64> {
+    use emumee_core::nls::{LOWER_1252, UPPER_1252, map_case};
+    const LOWERCASE: u32 = 0x100;
+    const UPPERCASE: u32 = 0x200;
+    const SORTKEY: u32 = 0x400;
+    let (flags, source, destination) = (args[1] as u32, args[2], args[4]);
+    let (count, capacity) = (args[3] as i32, args[5] as i32);
+    if source == 0 || count == 0 || capacity < 0 || capacity > 0 && destination == 0 {
+        return Ok(fail(engine, 87));
+    }
+    if ex {
+        // The locale name is not validated for a case mapping; the sort handle
+        // must be zero and the reserved pointer is ignored.
+        if args[8] != 0 {
+            return Ok(fail(engine, 87));
+        }
+        if args[6] != 0 {
+            bail!("LCMapStringEx: version information is not modeled");
+        }
+    } else if !ansi_1252_locale(args[0] as u32) {
+        bail!("LCMapString: locale outside the modeled code page 1252 locales");
+    }
+    if count > LIMIT as i32 || capacity > LIMIT as i32 {
+        bail!("LCMapString: input beyond bounded work");
+    }
+    // Windows rejects a flag set without a case flag (and LCMapStringA rejects
+    // both case flags) before anything else. A case flag with an invalid
+    // companion takes the full path, which loads the sort tables, then fails.
+    let early = flags & 0x300 == 0 || !wide && flags & 0x300 == 0x300;
+    let to_upper = match flags {
+        LOWERCASE => false,
+        UPPERCASE => true,
+        // Title case is a wide-only mapping; NORM_IGNORECASE needs a sort key.
+        0 => return Ok(fail(engine, 1004)),
+        0x300 if !wide => return Ok(fail(engine, 1004)),
+        _ if flags & 0x8000_0000 != 0 || flags & 1 != 0 && flags & SORTKEY == 0 => {
+            if !early {
+                load_sort_tables(engine);
+            }
+            return Ok(fail(engine, 1004));
+        }
+        _ => {
+            bail!("LCMapString flags 0x{flags:x} are not modeled");
+        }
+    };
+    let Some(bytes) = nls_source(engine, source, count, wide) else {
+        return Ok(fail(engine, 87));
+    };
+    // LCMapStringA clears the last error whenever it maps 129 bytes or more,
+    // and a surrogate sends a wide mapping down the path that loads the sort
+    // tables. A later failure still sets its own error.
+    if !wide && bytes.len() > 128 {
+        engine.get_data_mut().apis.last_error = 0;
+    }
+    let mapped: Vec<u8> = if wide {
+        let units: Vec<u16> = bytes
+            .chunks_exact(2)
+            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .collect();
+        if units.iter().any(|unit| (0xd800..0xe000).contains(unit)) {
+            load_sort_tables(engine);
+        }
+        map_case(&units, to_upper)
+            .into_iter()
+            .flat_map(u16::to_le_bytes)
+            .collect()
+    } else {
+        let table = if to_upper { &UPPER_1252 } else { &LOWER_1252 };
+        bytes.iter().map(|&b| table[usize::from(b)]).collect()
+    };
+    let width = if wide { 2 } else { 1 };
+    let produced = mapped.len() / width;
+    if capacity == 0 {
+        return Ok(produced as u64);
+    }
+    if produced > capacity as usize {
+        if !wide {
+            put(engine, destination, &mapped[..capacity as usize])?;
+        }
+        return Ok(fail(engine, 122));
+    }
+    if !accessible(engine, destination, mapped.len(), P::WRITE) {
+        return Ok(fail(engine, 998));
+    }
+    put(engine, destination, &mapped)?;
+    Ok(produced as u64)
+}
+/// Windows loads its sort tables once per process, on the first string
+/// comparison or on the first case mapping that needs them, and clears the
+/// last error while it does.
+fn load_sort_tables(engine: &mut Unicorn<Trace>) {
+    let apis = &mut engine.get_data_mut().apis;
+    if !std::mem::replace(&mut apis.sort_tables_loaded, true) {
+        apis.last_error = 0;
+    }
 }

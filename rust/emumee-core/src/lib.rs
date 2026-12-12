@@ -11,6 +11,7 @@ pub mod console;
 pub mod cpu;
 pub mod crt_format;
 pub mod printf;
+pub mod nls;
 pub mod crt_stdio;
 pub mod crypto;
 pub mod debug_control;

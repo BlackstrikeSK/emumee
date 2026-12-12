@@ -49,7 +49,10 @@ fn m5_win32_string_copies_comparisons_types_and_mappings_follow_their_contracts(
 fn m5_win32_string_apis_refuse_unmodeled_type_and_mapping_requests() {
     for arch in [Architecture::X86, Architecture::X64] {
         for (kind, message) in [
-            (F::BadType, "information type"),
+            (
+                F::BadType,
+                "locale outside the modeled code page 1252 locales",
+            ),
             (F::BadFlags, "flags 0x400 are not modeled"),
             (
                 F::MessageModule,

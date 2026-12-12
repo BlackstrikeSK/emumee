@@ -5,12 +5,12 @@
  "feature_matrix": "rust/api-parity/native-feature-matrix.md",
  "api_partition": "docs/native-pe/api-batches.json",
  "validation_policy": "docs/native-pe/validation-policy.json",
- "validation_index": "output/rust-pe-batch3-20261212/source-validation-final/index.json",
+ "validation_index": "output/rust-pe-speed-20261212/source-validation-final/index.json",
  "dependency_integrity_report": "output/rust-pe-m4-complete-20261119-02/audits-02/dependencies-final.json",
  "baseline_failure_classification": "docs/native-pe/baseline-failures.md",
  "bounded_m0_package_smoke": "docs/native-pe/m0-package-smoke.md",
  "effective_registration_review": "docs/native-pe/effective-registration-review.md",
- "effective_registration_report": "output/rust-pe-batch3-20261212/effective-registration-review.json",
+ "effective_registration_report": "output/rust-pe-speed-20261212/effective-registration-review.json",
  "architectures": [
   "x86",
   "x64"

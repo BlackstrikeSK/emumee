@@ -6,6 +6,7 @@ import importlib
 import json
 from pathlib import Path, PurePosixPath
 
+from native_pe_parallel import ordered_map
 from native_pe_worklist import CLOSED_STATES, contract_key, fingerprint, validate_evidence
 
 CHECKERS = {
@@ -105,6 +106,7 @@ def verify_artifacts(entries, root, *, bundle=None, runtime_fingerprint=None, so
     checked = {}
     active = set()
     verified = set()
+    rechecks = []
 
     def walk(record, depth=0):
         assert depth <= 16, 'Semantic proof nesting exceeds bound'
@@ -153,7 +155,7 @@ def verify_artifacts(entries, root, *, bundle=None, runtime_fingerprint=None, so
                 if source_index is not None and identity not in verified:
                     checker = importlib.import_module(CHECKERS[payload['profile']])
                     assert checker.proof_path(path.parent).resolve() == path.resolve(), 'Semantic proof filename differs from its checker'
-                    checker.seal(path.parent, Path(source_index).resolve(), check=True)
+                    rechecks.append((checker, path.parent))
                     verified.add(identity)
             proofs.append(payload)
         active.remove(identity)
@@ -174,4 +176,6 @@ def verify_artifacts(entries, root, *, bundle=None, runtime_fingerprint=None, so
                         supported = True
         if strict:
             assert supported, 'Closed contract is absent from its semantic proof'
+    # Every referenced proof is re-sealed from its raw artifacts; the families are independent.
+    ordered_map(lambda item: item[0].seal(item[1], Path(source_index).resolve(), check=True), rechecks)
     return len(checked)

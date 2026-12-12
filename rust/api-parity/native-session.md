@@ -1,5 +1,15 @@
 # Native PE session checkpoint
 
+## Parallel qualification
+
+The release at `output/rust-pe-speed-20261212/` requalifies the same 1541 closed and 1049 open
+contracts with the qualification tools running independent controls concurrently.
+Families capture and seal in parallel and each script family runs its cases on a bounded
+thread pool. Every control still runs. Frozen legacy runs stay serial behind a session-wide
+mutex, since a single run can touch about 8 GB. That also leaves too little commit for
+concurrent in-process checks, so this release ran the publisher and closure audit with
+`EMUMEE_QUALIFY_WORKERS=1`. `EMUMEE_FAMILY_WORKERS=1` restores serial family runs.
+
 ## NLS conversions, case mappings and character types
 
 The rebuilt release at `output/rust-pe-batch3-20261212/` closes 1541 contracts and leaves 1049 open.

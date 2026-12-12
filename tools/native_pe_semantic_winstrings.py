@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 
 from native_pe_m6 import build_gate
+from native_pe_parallel import ordered_map
 from native_pe_semantic_strlen import load, record
 from native_pe_staging_seal import binding
 from native_pe_winstrings_guest import MEMORY_PATH, program
@@ -170,7 +171,10 @@ def run(root, index):
     receipt = load(root / 'bundle/rust-worker-build.json')
     output = root / OUTPUT
     output.mkdir(parents=True)
-    for name, case in controls(frozen).items():
+
+    # Each control owns its directory, so independent controls run concurrently.
+    def capture(item):
+        name, case = item
         directory = output / name
         directory.mkdir()
         sample = directory / 'sample.exe'
@@ -187,6 +191,8 @@ def run(root, index):
         check_case(directory, case, headers[case['width']], receipt,
                    diagnostics.get((identity(case), case['label']), []))
         print(f'{name} independently verified', flush=True)
+
+    ordered_map(capture, controls(frozen).items())
 
 
 def proof_path(root):

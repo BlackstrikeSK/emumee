@@ -157,7 +157,7 @@ The current audit closes 1541 of 2590 contracts, leaving 1049 open. The closed
 set includes 214 frozen placeholders, 301 verified models, 849 accepted
 intentional changes and 177 spellings with affirmative inapplicability
 evidence. The source validation, release matrix and closure audit are under
-`output/rust-pe-batch3-20261212/`. See `native-session.md` for the family receipts and
+`output/rust-pe-speed-20261212/`. See `native-session.md` for the family receipts and
 `../../docs/native-pe/m11-closure-audit.md` for the gate and proof semantics.
 
 The heap-check family carries a real behavioral fix rather than only accounting:

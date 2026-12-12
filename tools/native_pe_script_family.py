@@ -19,6 +19,7 @@ import sys
 
 from native_pe_crt_string_reference import INVENTORY, ROOT
 from native_pe_m6 import build_gate
+from native_pe_parallel import exclusive, ordered_map
 from native_pe_script_guest import native_exit, twin
 from native_pe_semantic_ordinals import BUDGET, TIMEOUT_US, check_submitted
 from native_pe_semantic_strlen import load, record
@@ -92,8 +93,10 @@ class ScriptFamily:
         return script.checks[code - 2] if isinstance(code, int) and 2 <= code < len(script.checks) + 2 else None
 
     def frozen(self, sample):
-        completed = subprocess.run([str(FROZEN_PYTHON), str(FROZEN), str(sample)], capture_output=True,
-                                   timeout=300, cwd=ROOT)
+        # A frozen legacy run touches about 8 GB, so only one runs at a time on the host.
+        with exclusive('emumee-frozen-legacy'):
+            completed = subprocess.run([str(FROZEN_PYTHON), str(FROZEN), str(sample)], capture_output=True,
+                                       timeout=300, cwd=ROOT)
         assert completed.returncode == 0, completed.stderr.decode('utf-8', 'replace')[-2000:]
         return json.loads(completed.stdout)
 
@@ -130,7 +133,10 @@ class ScriptFamily:
         headers = templates(root)
         output = root / self.output
         output.mkdir()
-        for name, case in self.cases().items():
+
+        # Each case owns its directory, so independent cases run concurrently.
+        def capture(item):
+            name, case = item
             directory = output / name
             directory.mkdir()
             image = self.scripts.build(case, headers[case['width']]).finish()
@@ -147,6 +153,8 @@ class ScriptFamily:
             assert completed.returncode == 0, (name, completed.returncode)
             self.verify_case(root, name, case, headers[case['width']])
             print(f'{name} verified', flush=True)
+
+        ordered_map(capture, self.cases().items())
         print(f'All {self.count()} {self.slug} controls passed', flush=True)
 
     def proof_path(self, root):
@@ -178,7 +186,8 @@ class ScriptFamily:
         selected = self.cases()
         headers = templates(root)
         assert {path.name for path in (root / self.output).iterdir() if path.is_dir()} == selected.keys()
-        controls = [self.verify_case(root, name, case, headers[case['width']]) for name, case in selected.items()]
+        controls = ordered_map(lambda item: self.verify_case(root, item[0], item[1], headers[item[1]['width']]),
+                               selected.items())
         passing = self.statuses(controls)
         models = {export for export, passes in passing.items() if passes}
         assert models == self.models, ('frozen classification changed', sorted(models ^ self.models))

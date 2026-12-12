@@ -10,6 +10,7 @@ import importlib
 import json
 from pathlib import Path
 
+from native_pe_parallel import ordered_map
 from native_pe_worklist import CLOSED_STATES, atomic_write, contract_key, validate_evidence
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,8 +25,10 @@ def publish(root, index, ledger, *, qualifiers=None, evidence_path=None):
         importlib.import_module(f'native_pe_semantic_{family}') for family in FAMILIES]
     claims = []
     identities = set()
-    for qualifier in qualifiers:
-        family = qualifier.publish_evidence(root, index, ledger, collect_only=True)
+    # Each family re-checks its own seal independently; collect them concurrently, merge in order.
+    families = ordered_map(lambda qualifier: qualifier.publish_evidence(root, index, ledger, collect_only=True),
+                           qualifiers)
+    for family in families:
         assert family, 'A selected qualifier published no contracts'
         for claim in family:
             assert claim['semantic_status'] in CLOSED_STATES and claim['submitted_route'] == 'verified'

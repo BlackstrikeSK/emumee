@@ -1,11 +1,15 @@
 //! Win32 dispatcher APIs over guest-owned objects and virtual time.
 use super::*;
-use emumee_core::user_sync::Object;
+use emumee_core::user_sync::{Object, TimerApc};
 
 #[derive(Clone, Copy)]
 pub(super) enum Call {
     Create(u8, bool),
+    /// `CreateMutexEx` and `CreateWaitableTimerEx`: flags and access follow the name.
+    CreateEx(u8, bool),
     Open(u8, bool),
+    SetTimer,
+    CancelTimer,
     Event(bool),
     MutexRelease,
     SemaphoreRelease,
@@ -23,6 +27,20 @@ pub(super) fn definition(module: &str, name: &str) -> Option<(Call, usize, T)> {
         "CreateSemaphoreA" | "CreateSemaphoreW" => {
             (Call::Create(2, name.ends_with('W')), 4, T::Pointer)
         }
+        "CreateWaitableTimerA" | "CreateWaitableTimerW" => {
+            (Call::Create(3, name.ends_with('W')), 3, T::Pointer)
+        }
+        "CreateMutexExA" | "CreateMutexExW" => {
+            (Call::CreateEx(1, name.ends_with('W')), 4, T::Pointer)
+        }
+        "CreateWaitableTimerExA" | "CreateWaitableTimerExW" => {
+            (Call::CreateEx(3, name.ends_with('W')), 4, T::Pointer)
+        }
+        "OpenWaitableTimerA" | "OpenWaitableTimerW" => {
+            (Call::Open(3, name.ends_with('W')), 3, T::Pointer)
+        }
+        "SetWaitableTimer" => (Call::SetTimer, 6, T::U32),
+        "CancelWaitableTimer" => (Call::CancelTimer, 1, T::U32),
         "OpenEventA" | "OpenEventW" => (Call::Open(0, name.ends_with('W')), 3, T::Pointer),
         "OpenMutexA" | "OpenMutexW" => (Call::Open(1, name.ends_with('W')), 3, T::Pointer),
         "OpenSemaphoreA" | "OpenSemaphoreW" => (Call::Open(2, name.ends_with('W')), 3, T::Pointer),
@@ -54,11 +72,75 @@ fn object(kind: u8) -> Object {
             recursion: 0,
             abandoned: false,
         },
-        _ => Object::Semaphore {
+        2 => Object::Semaphore {
             count: 0,
             maximum: 1,
         },
+        _ => timer(false),
     }
+}
+fn timer(manual: bool) -> Object {
+    Object::Timer {
+        manual,
+        signaled: false,
+        due: None,
+        period: 0,
+        apc: None,
+    }
+}
+/// An empty name creates an unnamed object, as a null one does.
+fn object_name(engine: &Unicorn<Trace>, address: u64, wide: bool) -> Result<Option<String>> {
+    if address == 0 {
+        return Ok(None);
+    }
+    Ok(Some(files::path(engine, address, wide)?).filter(|name| !name.is_empty()))
+}
+/// Create or open `value`; `access` is the Ex form's request (the plain forms get full access).
+fn create(
+    engine: &mut Unicorn<Trace>,
+    value: Object,
+    name: Option<String>,
+    inherit: bool,
+    access: Option<u32>,
+) -> Result<u64> {
+    let state = &mut engine.get_data_mut().apis.user_sync;
+    let (handle, exists) = match state.create(value, name) {
+        Ok(created) => created,
+        Err(error) => return Ok(fail(engine, error, 0)),
+    };
+    if let Some(access) = access
+        && let Err(error) = state.request(handle, access, !exists)
+    {
+        state.close(handle);
+        return Ok(fail(engine, error, 0));
+    }
+    state
+        .set_flags(handle, 1, u32::from(inherit))
+        .map_err(|e| anyhow::anyhow!("New synchronization handle flags: {e}"))?;
+    engine.get_data_mut().apis.last_error = if exists { 183 } else { 0 };
+    Ok(handle)
+}
+/// Signal the timers that are due and queue their completion routines.
+pub(super) fn expire_timers(engine: &mut Unicorn<Trace>) -> Result<()> {
+    engine.get_data_mut().clock.flush_cycles()?;
+    let (now, utc) = {
+        let clock = &engine.get_data().clock;
+        (clock.qpc(), clock.utc_filetime)
+    };
+    let expired = engine
+        .get_data_mut()
+        .apis
+        .user_sync
+        .expire_timers(now);
+    for expiry in expired {
+        // The routine receives the UTC time at which its timer was signaled.
+        let time = utc.saturating_sub(now - expiry.due);
+        ensure!(
+            user_threads::scheduling::queue_timer_apc(engine, &expiry, time),
+            "Waitable timer completion queue is full"
+        );
+    }
+    Ok(())
 }
 pub(super) fn security_attributes(
     engine: &Unicorn<Trace>,
@@ -85,12 +167,8 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
                 Ok(v) => v,
                 Err(e) => return Ok(fail(engine, e, 0)),
             };
-            let name_at = args[if kind == 1 { 2 } else { 3 }];
-            let name = if name_at == 0 {
-                None
-            } else {
-                Some(files::path(engine, name_at, wide)?)
-            };
+            let name_at = args[if matches!(kind, 1 | 3) { 2 } else { 3 }];
+            let name = object_name(engine, name_at, wide)?;
             let value = match kind {
                 0 => Object::Event {
                     manual: args[1] != 0,
@@ -101,6 +179,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
                     recursion: u32::from(args[1] != 0),
                     abandoned: false,
                 },
+                3 => timer(args[1] != 0),
                 _ => {
                     if args[2] as u32 == 0
                         || args[2] as u32 > i32::MAX as u32
@@ -114,26 +193,42 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
                     }
                 }
             };
-            Ok(
-                match engine.get_data_mut().apis.user_sync.create(value, name) {
-                    Ok((handle, exists)) => {
-                        engine
-                            .get_data_mut()
-                            .apis
-                            .user_sync
-                            .set_flags(handle, 1, u32::from(inherit))
-                            .map_err(|e| {
-                                anyhow::anyhow!("New synchronization handle flags: {e}")
-                            })?;
-                        engine.get_data_mut().apis.last_error = if exists { 183 } else { 0 };
-                        handle
-                    }
-                    Err(error) => fail(engine, error, 0),
-                },
-            )
+            create(engine, value, name, inherit, None)
+        }
+        Call::CreateEx(kind, wide) => {
+            let inherit = match security_attributes(engine, args[0]) {
+                Ok(v) => v,
+                Err(e) => return Ok(fail(engine, e, 0)),
+            };
+            let flags = args[2] as u32;
+            let name = object_name(engine, args[1], wide)?;
+            let value = if kind == 1 {
+                // CREATE_MUTEX_INITIAL_OWNER is the only flag.
+                if flags & !1 != 0 {
+                    return Ok(fail(engine, 87, 0));
+                }
+                Object::Mutex {
+                    owner: (flags != 0).then_some(thread),
+                    recursion: flags,
+                    abandoned: false,
+                }
+            } else {
+                // Manual reset (1) and high resolution (2); a high-resolution timer has no name.
+                if flags & !3 != 0 || flags & 2 != 0 && name.is_some() {
+                    return Ok(fail(engine, 87, 0));
+                }
+                timer(flags & 1 != 0)
+            };
+            create(engine, value, name, inherit, Some(args[3] as u32))
         }
         Call::Open(kind, wide) => {
+            if args[2] == 0 {
+                return Ok(fail(engine, 87, 0));
+            }
             let name = files::path(engine, args[2], wide)?;
+            if name.is_empty() {
+                return Ok(fail(engine, 6, 0));
+            }
             Ok(
                 match engine
                     .get_data_mut()
@@ -143,15 +238,11 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
                 {
                     Ok(handle) => {
                         // A found object opened for no access at all is refused.
-                        let restricted = if args[0] as u32 == 0 {
-                            Err(5)
-                        } else {
-                            engine
-                                .get_data_mut()
-                                .apis
-                                .user_sync
-                                .restrict(handle, args[0] as u32)
-                        };
+                        let restricted = engine
+                            .get_data_mut()
+                            .apis
+                            .user_sync
+                            .request(handle, args[0] as u32, false);
                         if let Err(e) = restricted {
                             engine.get_data_mut().apis.user_sync.close(handle);
                             return Ok(fail(engine, e, 0));
@@ -176,6 +267,54 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
                 Err(error) => fail(engine, error, 0),
             },
         ),
+        Call::SetTimer => {
+            let period = args[2] as u32;
+            if args[1] == 0 || period > i32::MAX as u32 {
+                return Ok(fail(engine, 87, 0));
+            }
+            let due = i64::from_le_bytes(read(engine, args[1], 8)?.try_into().unwrap());
+            engine.get_data_mut().clock.flush_cycles()?;
+            let (now, utc) = {
+                let clock = &engine.get_data().clock;
+                (clock.qpc(), clock.utc_filetime)
+            };
+            // Negative is relative; anything else is an absolute UTC time, already due when past.
+            let delay = if due < 0 {
+                due.unsigned_abs()
+            } else {
+                (due as u64).saturating_sub(utc)
+            };
+            let apc = (args[3] != 0).then_some(TimerApc {
+                thread,
+                target: args[3],
+                argument: args[4],
+            });
+            match engine.get_data_mut().apis.user_sync.set_timer(
+                args[0],
+                now.saturating_add(delay),
+                u64::from(period) * 10_000,
+                apc,
+            ) {
+                Ok(timer) => {
+                    user_threads::scheduling::cancel_timer_apc(engine, timer);
+                    expire_timers(engine)?;
+                    engine.get_data_mut().apis.last_error = 0;
+                    Ok(1)
+                }
+                Err(error) => Ok(fail(engine, error, 0)),
+            }
+        }
+        Call::CancelTimer => {
+            // A timer already due keeps its signal; only its queued routine is dropped.
+            expire_timers(engine)?;
+            match engine.get_data_mut().apis.user_sync.cancel_timer(args[0]) {
+                Ok(timer) => {
+                    user_threads::scheduling::cancel_timer_apc(engine, timer);
+                    Ok(1)
+                }
+                Err(error) => Ok(fail(engine, error, 0)),
+            }
+        }
         Call::MutexRelease => Ok(
             match engine
                 .get_data_mut()
@@ -254,6 +393,17 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, call: Call, args: &[u64]) -> R
             }
             if let Err(error) = user_threads::wait_access(engine, &handles, all) {
                 return Ok(fail(engine, error, u32::MAX as u64));
+            }
+            expire_timers(engine)?;
+            // A queued routine ends an alertable wait before a signaled object does.
+            if alertable && user_threads::scheduling::apc_queued(engine, thread) {
+                return user_threads::scheduling::alertable_wait(
+                    engine,
+                    user_threads::Wait::Objects { handles, all },
+                    timeout,
+                    argc,
+                    alertable,
+                );
             }
             let external = user_threads::scheduling::external(engine);
             match engine

@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 from native_pe_crt_string_reference import INVENTORY, ROOT
+import native_pe_frozen_cache as frozen_cache
 from native_pe_m6 import build_gate
 from native_pe_parallel import exclusive, ordered_map
 from native_pe_script_guest import native_exit, twin
@@ -29,7 +30,7 @@ from native_pe_worklist import atomic_write, contract_key, fingerprint, runtime_
 FROZEN = Path(__file__).resolve().with_name('native_pe_frozen_legacy.py')
 FROZEN_PYTHON = ROOT / '.venv/Scripts/python.exe'
 SHARED = ('native_pe_script_family', 'native_pe_script_guest', 'native_pe_winstrings_guest', 'native_pe_heap_scripts',
-          'native_pe_probe_scripts')
+          'native_pe_probe_scripts', 'native_pe_frozen_cache')
 
 
 def short(module):
@@ -93,6 +94,10 @@ class ScriptFamily:
         return script.checks[code - 2] if isinstance(code, int) and 2 <= code < len(script.checks) + 2 else None
 
     def frozen(self, sample):
+        return frozen_cache.frozen_result(sample, self.run_frozen)
+
+    @staticmethod
+    def run_frozen(sample):
         # A frozen legacy run touches about 8 GB, so only one runs at a time on the host.
         with exclusive('emumee-frozen-legacy'):
             completed = subprocess.run([str(FROZEN_PYTHON), str(FROZEN), str(sample)], capture_output=True,
@@ -198,6 +203,7 @@ class ScriptFamily:
         for location in (root / 'bundle', root / self.output):
             paths.update(path for path in location.rglob('*') if path.is_file())
         document = dict(schema=1, profile=self.profile, runtime_fingerprint=fingerprint(runtime_snapshot(ROOT)),
+                        frozen_runtime_fingerprint=frozen_cache.runtime_fingerprint(),
                         source_tree_sha256=load(root / 'bundle/rust-worker-build.json')['source_tree_sha256'],
                         contract_identities=[list(key) for key in sorted(set(map(self.identity, selected.values())))],
                         controls=controls, artifacts=[record(path) for path in sorted(paths)])
@@ -209,7 +215,7 @@ class ScriptFamily:
             assert not proof.exists(), 'Preserve sealed evidence'
             atomic_write(proof, json.dumps(document, indent=2) + '\n')
         print(json.dumps(dict(contracts=len(document['contract_identities']), controls=len(controls),
-                              models=sorted(models),
+                              models=sorted(models), frozen=dict(frozen_cache.counts),
                               fingerprint=document['fingerprint'])))
 
     def publish_evidence(self, root, index, ledger_path, *, collect_only=False):

@@ -14,6 +14,12 @@ struct Blocked {
     deadline: Option<u64>,
     alertable: bool,
 }
+/// A queued guest routine. `timer` names the waitable timer that queued it.
+struct Apc {
+    target: u64,
+    arguments: Vec<u64>,
+    timer: Option<u64>,
+}
 #[derive(Default)]
 pub(super) struct State {
     contexts: BTreeMap<u64, CpuContext>,
@@ -26,7 +32,7 @@ pub(super) struct State {
     retired_fls: BTreeSet<u64>,
     notified_detach: BTreeSet<u64>,
     context_request: Option<([u64; 2], bool)>,
-    apcs: BTreeMap<u64, std::collections::VecDeque<(u64, u64)>>,
+    apcs: BTreeMap<u64, std::collections::VecDeque<Apc>>,
     deliver: BTreeSet<u64>,
 }
 impl State {
@@ -36,9 +42,29 @@ impl State {
     pub(super) fn has_waits(&self) -> bool {
         !self.waits.is_empty()
     }
-    pub(super) fn deadline(&self) -> Option<u64> {
-        self.waits.values().filter_map(|w| w.deadline).min()
-    }
+}
+/// The next time at which some wait can end: its timeout, or a timer it depends on.
+pub(super) fn deadline(trace: &Trace) -> Option<u64> {
+    trace
+        .user_threads
+        .scheduler
+        .waits
+        .iter()
+        .flat_map(|(id, blocked)| {
+            let handles: &[u64] = match &blocked.kind {
+                Wait::Objects { handles, .. } => handles,
+                Wait::Sleep | Wait::Critical(_) => &[],
+            };
+            [
+                blocked.deadline,
+                trace
+                    .apis
+                    .user_sync
+                    .timer_deadline(handles, blocked.alertable.then_some(*id)),
+            ]
+        })
+        .flatten()
+        .min()
 }
 
 pub(crate) fn wait(
@@ -96,6 +122,47 @@ pub(crate) fn alertable_wait(
     Ok(result)
 }
 pub(crate) fn queue_apc(engine: &mut Unicorn<Trace>, id: u64, target: u64, value: u64) -> bool {
+    enqueue(
+        engine,
+        id,
+        Apc {
+            target,
+            arguments: vec![value],
+            timer: None,
+        },
+    )
+}
+/// Queue a timer's completion routine. A timer has at most one queued at a time.
+pub(crate) fn queue_timer_apc(
+    engine: &mut Unicorn<Trace>,
+    expiry: &emumee_core::user_sync::TimerExpiry,
+    time: u64,
+) -> bool {
+    let queued = |apc: &Apc| apc.timer == Some(expiry.timer);
+    let apcs = &engine.get_data().user_threads.scheduler.apcs;
+    if apcs.get(&expiry.apc.thread).is_some_and(|q| q.iter().any(queued)) {
+        return true;
+    }
+    enqueue(
+        engine,
+        expiry.apc.thread,
+        Apc {
+            target: expiry.apc.target,
+            arguments: vec![expiry.apc.argument, time & 0xffff_ffff, time >> 32],
+            timer: Some(expiry.timer),
+        },
+    )
+}
+pub(crate) fn cancel_timer_apc(engine: &mut Unicorn<Trace>, timer: u64) {
+    for queue in engine.get_data_mut().user_threads.scheduler.apcs.values_mut() {
+        queue.retain(|apc| apc.timer != Some(timer));
+    }
+}
+pub(crate) fn apc_queued(engine: &Unicorn<Trace>, id: u64) -> bool {
+    let apcs = &engine.get_data().user_threads.scheduler.apcs;
+    apcs.get(&id).is_some_and(|queue| !queue.is_empty())
+}
+fn enqueue(engine: &mut Unicorn<Trace>, id: u64, apc: Apc) -> bool {
     let state = &mut engine.get_data_mut().user_threads.scheduler;
     if state.apcs.values().map(|q| q.len()).sum::<usize>() >= 1024 {
         return false;
@@ -104,7 +171,7 @@ pub(crate) fn queue_apc(engine: &mut Unicorn<Trace>, id: u64, target: u64, value
     if queue.len() >= 128 {
         return false;
     }
-    queue.push_back((target, value));
+    queue.push_back(apc);
     true
 }
 fn deliver_apcs(
@@ -131,6 +198,7 @@ fn deliver_apcs(
         .remove(&id)
         .unwrap_or_default()
         .into_iter()
+        .map(|apc| (apc.target, apc.arguments))
         .collect();
     user_callbacks::queue_apcs(engine, calls)?;
     Ok(None)
@@ -349,31 +417,32 @@ pub(crate) fn external(engine: &Unicorn<Trace>) -> BTreeMap<u64, bool> {
         .chain(user_processes::external(engine))
         .collect()
 }
+/// End an alertable wait with WAIT_IO_COMPLETION and deliver the thread's queued routines.
+fn alert(engine: &mut Unicorn<Trace>, id: u64) -> Result<()> {
+    let state = &mut engine.get_data_mut().user_threads;
+    state.scheduler.waits.remove(&id);
+    state.scheduler.ready.insert(id);
+    state.scheduler.deliver.insert(id);
+    state
+        .pending
+        .get_mut(&id)
+        .context("Alertable caller missing")?
+        .result = 0xc0;
+    Ok(())
+}
 fn wake(engine: &mut Unicorn<Trace>) -> Result<()> {
+    // Routines queued before this point end an alertable wait even when its object is signaled.
+    // A timer expiring now satisfies a wait on itself first and leaves its routine queued.
     let waits = engine.get_data().user_threads.scheduler.waits.clone();
-    engine.get_data_mut().clock.flush_cycles()?;
+    for (id, blocked) in &waits {
+        if blocked.alertable && apc_queued(engine, *id) {
+            alert(engine, *id)?;
+        }
+    }
+    user_sync::expire_timers(engine)?;
+    let waits = engine.get_data().user_threads.scheduler.waits.clone();
     let now = engine.get_data().clock.qpc();
     for (id, blocked) in waits {
-        if blocked.alertable
-            && engine
-                .get_data()
-                .user_threads
-                .scheduler
-                .apcs
-                .get(&id)
-                .is_some_and(|q| !q.is_empty())
-        {
-            let state = &mut engine.get_data_mut().user_threads;
-            state.scheduler.waits.remove(&id);
-            state.scheduler.ready.insert(id);
-            state.scheduler.deliver.insert(id);
-            state
-                .pending
-                .get_mut(&id)
-                .context("Alertable caller missing")?
-                .result = 0xc0;
-            continue;
-        }
         let result = match &blocked.kind {
             Wait::Objects { handles, all } => {
                 let external = external(engine);
@@ -401,8 +470,12 @@ fn wake(engine: &mut Unicorn<Trace>) -> Result<()> {
             Wait::Critical(address) => {
                 user_runtime::acquire_critical(engine, *address, id)?.then_some(0)
             }
+        };
+        if result.is_none() && blocked.alertable && apc_queued(engine, id) {
+            alert(engine, id)?;
+            continue;
         }
-        .or_else(|| {
+        let result = result.or_else(|| {
             blocked
                 .deadline
                 .filter(|deadline| now >= *deadline)
@@ -699,14 +772,7 @@ pub(super) fn pump(
         if user_processes::idle(engine) {
             return Ok(None);
         }
-        let state = &engine.get_data().user_threads;
-        if let Some(deadline) = state
-            .scheduler
-            .waits
-            .values()
-            .filter_map(|w| w.deadline)
-            .min()
-        {
+        if let Some(deadline) = deadline(engine.get_data()) {
             engine.get_data_mut().clock.flush_cycles()?;
             let now = engine.get_data().clock.qpc();
             engine

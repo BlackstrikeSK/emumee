@@ -25,6 +25,28 @@ pub enum Object {
         count: u32,
         maximum: u32,
     },
+    /// `due` is a monotonic guest time in 100 ns units.
+    Timer {
+        manual: bool,
+        signaled: bool,
+        due: Option<u64>,
+        period: u64,
+        apc: Option<TimerApc>,
+    },
+}
+/// The completion routine of a timer, queued to the thread that set it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TimerApc {
+    pub thread: u64,
+    pub target: u64,
+    pub argument: u64,
+}
+/// A timer whose completion routine became due at `due`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TimerExpiry {
+    pub timer: u64,
+    pub due: u64,
+    pub apc: TimerApc,
 }
 #[derive(Default)]
 pub struct Dispatcher {
@@ -107,7 +129,7 @@ impl Dispatcher {
         };
         // (read, write, execute, all) for events, mutexes and semaphores.
         let (read, write, execute, all) = match object {
-            Object::Event { .. } | Object::Semaphore { .. } => (0x20001, 0x20002, 0x120000, 0x1f0003),
+            Object::Event { .. } | Object::Semaphore { .. } | Object::Timer { .. } => (0x20001, 0x20002, 0x120000, 0x1f0003),
             Object::Mutex { .. } => (0x20001, 0x20000, 0x120000, 0x1f0001),
         };
         let mut specific = desired & 0x00ff_ffff;
@@ -128,6 +150,17 @@ impl Dispatcher {
         }
         *access = desired;
         Ok(())
+    }
+    /// Give a handle the requested access, mapping generic rights. A new object
+    /// grants whatever its creator asked for, even nothing; an existing object
+    /// refuses a request for no access.
+    pub fn request(&mut self, handle: u64, desired: u32, created: bool) -> Result<(), u32> {
+        let (granted, _) = *self.metadata.get(&handle).ok_or(6u32)?;
+        let specific = self.generic(handle, desired, granted);
+        if specific == 0 && !created {
+            return Err(5);
+        }
+        self.restrict(handle, specific)
     }
     pub fn duplicate_access(
         &mut self,
@@ -198,6 +231,103 @@ impl Dispatcher {
             }
             _ => Err(6),
         }
+    }
+    fn timer_mut(&mut self, handle: u64) -> Result<(u64, &mut Object), u32> {
+        if !matches!(self.object_mut(handle)?, Object::Timer { .. }) {
+            return Err(6);
+        }
+        self.access(handle, 2)?;
+        let id = self.handles[&handle];
+        Ok((id, self.objects.get_mut(&id).unwrap()))
+    }
+    /// Arm a timer. Setting clears the signal and replaces the previous schedule.
+    /// Returns the timer's identity, whose queued completion routine is void.
+    pub fn set_timer(
+        &mut self,
+        handle: u64,
+        at: u64,
+        every: u64,
+        routine: Option<TimerApc>,
+    ) -> Result<u64, u32> {
+        let (id, object) = self.timer_mut(handle)?;
+        if let Object::Timer {
+            signaled,
+            due,
+            period,
+            apc,
+            ..
+        } = object
+        {
+            *signaled = false;
+            *due = Some(at);
+            *period = every;
+            *apc = routine;
+        }
+        Ok(id)
+    }
+    /// Disarm a timer and leave its signal alone.
+    pub fn cancel_timer(&mut self, handle: u64) -> Result<u64, u32> {
+        let (id, object) = self.timer_mut(handle)?;
+        if let Object::Timer { due, apc, .. } = object {
+            *due = None;
+            *apc = None;
+        }
+        Ok(id)
+    }
+    pub fn timer_exists(&self, id: u64) -> bool {
+        self.objects.contains_key(&id)
+    }
+    /// Signal every timer due by `now`, in due order. Periods that passed
+    /// together signal once. Returns the completion routines to queue.
+    pub fn expire_timers(&mut self, now: u64) -> Vec<TimerExpiry> {
+        let mut expired = Vec::new();
+        for (id, object) in &mut self.objects {
+            let Object::Timer {
+                signaled,
+                due,
+                period,
+                apc,
+                ..
+            } = object
+            else {
+                continue;
+            };
+            let Some(at) = due.filter(|at| *at <= now) else {
+                continue;
+            };
+            *signaled = true;
+            *due = (*period != 0)
+                .then(|| at.checked_add(((now - at) / *period + 1).checked_mul(*period)?))
+                .flatten();
+            if let Some(apc) = apc {
+                expired.push(TimerExpiry {
+                    timer: *id,
+                    due: at,
+                    apc: *apc,
+                });
+            }
+        }
+        expired.sort_by_key(|expiry| (expiry.due, expiry.timer));
+        expired
+    }
+    /// The next expiry that can end a wait: an unsignaled timer among `handles`,
+    /// or one whose completion routine belongs to `alertable`. Other timers are
+    /// left out, so a deadlocked wait never advances time forever.
+    pub fn timer_deadline(&self, handles: &[u64], alertable: Option<u64>) -> Option<u64> {
+        let waited: Vec<_> = handles.iter().filter_map(|h| self.handles.get(h)).collect();
+        self.objects
+            .iter()
+            .filter_map(|(id, object)| match object {
+                Object::Timer {
+                    signaled, due, apc, ..
+                } if !*signaled && waited.contains(&id)
+                    || apc.is_some_and(|apc| Some(apc.thread) == alertable) =>
+                {
+                    *due
+                }
+                _ => None,
+            })
+            .min()
     }
     /// Releasing needs no access right: any handle to an owned mutex releases it.
     pub fn release_mutex(&mut self, handle: u64, thread: u64) -> Result<(), u32> {
@@ -279,6 +409,7 @@ impl Dispatcher {
                         owner.is_none() || *owner == Some(thread)
                     }
                     Object::Semaphore { count, .. } => *count != 0,
+                    Object::Timer { signaled, .. } => *signaled,
                 });
             } else {
                 if all && handles.iter().filter(|h| *h == handle).count() != 1 {
@@ -302,7 +433,10 @@ impl Dispatcher {
         for index in &selected {
             if let Some(id) = self.handles.get(&handles[*index]) {
                 match self.objects.get_mut(id).unwrap() {
-                    Object::Event { manual, signaled } => {
+                    Object::Event { manual, signaled }
+                    | Object::Timer {
+                        manual, signaled, ..
+                    } => {
                         if !*manual {
                             *signaled = false;
                         }
@@ -396,6 +530,59 @@ mod tests {
         d.release_semaphore(a, 1).unwrap();
         assert_eq!(d.wait(&[b, a, alias], false, 1, &e), Ok(Some(1)));
         assert_eq!(d.wait(&[alias, alias], false, 1, &e), Ok(None));
+    }
+    #[test]
+    fn timers_expire_once_per_catch_up_and_only_bound_the_waits_they_can_end() {
+        let timer = |manual| Object::Timer {
+            manual,
+            signaled: false,
+            due: None,
+            period: 0,
+            apc: None,
+        };
+        let mut d = Dispatcher::default();
+        let e = BTreeMap::new();
+        let (auto, _) = d.create(timer(false), None).unwrap();
+        let (manual, _) = d.create(timer(true), Some("t".into())).unwrap();
+        assert_eq!(d.timer_deadline(&[auto, manual], None), None);
+        d.set_timer(auto, 100, 50, None).unwrap();
+        assert_eq!(d.timer_deadline(&[auto], None), Some(100));
+        assert_eq!(d.timer_deadline(&[manual], Some(1)), None);
+        assert!(d.expire_timers(99).is_empty());
+        assert_eq!(d.wait(&[auto], false, 1, &e), Ok(None));
+        // Three periods pass at once: one signal, and the schedule keeps its phase.
+        assert!(d.expire_timers(230).is_empty());
+        assert_eq!(d.timer_deadline(&[auto], None), None);
+        assert_eq!(d.wait(&[auto], false, 1, &e), Ok(Some(0)));
+        assert_eq!(d.wait(&[auto], false, 1, &e), Ok(None));
+        assert_eq!(d.timer_deadline(&[auto], None), Some(250));
+        // Setting clears a manual timer's signal; cancelling keeps it.
+        let apc = TimerApc {
+            thread: 7,
+            target: 0x1000,
+            argument: 5,
+        };
+        let id = d.set_timer(manual, 10, 0, Some(apc)).unwrap();
+        assert_eq!(d.timer_deadline(&[], Some(7)), Some(10));
+        assert_eq!(
+            d.expire_timers(240),
+            [TimerExpiry {
+                timer: id,
+                due: 10,
+                apc
+            }]
+        );
+        assert_eq!(d.cancel_timer(manual), Ok(id));
+        assert_eq!(d.wait(&[manual], false, 1, &e), Ok(Some(0)));
+        d.set_timer(manual, 1000, 0, None).unwrap();
+        assert_eq!(d.wait(&[manual], false, 1, &e), Ok(None));
+        // Rights: a new object grants nothing on request, an existing one refuses it.
+        let alias = d.open("t", &timer(false)).unwrap();
+        assert_eq!(d.request(alias, 0, false), Err(5));
+        assert_eq!(d.request(alias, 0x8000_0000, false), Ok(()));
+        assert_eq!(d.set_timer(alias, 1, 0, None), Err(5));
+        assert_eq!(d.cancel_timer(0x1234), Err(6));
+        assert!(d.close(alias) && d.close(manual) && !d.timer_exists(id));
     }
     #[test]
     fn releasing_a_mutex_needs_no_access_right() {

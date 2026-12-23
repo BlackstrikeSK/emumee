@@ -7,7 +7,7 @@ struct Pending {
     pc: u64,
     sp: u64,
     frame: Vec<u8>,
-    calls: Vec<(u64, u64)>,
+    calls: Vec<(u64, Vec<u64>)>,
     event: Option<usize>,
     complete: bool,
     context: Option<unicorn_engine::Context>,
@@ -28,6 +28,13 @@ fn sp_register(arch: Architecture) -> RegisterX86 {
     } else {
         RegisterX86::ESP
     }
+}
+/// FLS destructors take the slot value.
+fn destructors(calls: Vec<(u64, u64)>) -> Vec<(u64, Vec<u64>)> {
+    calls
+        .into_iter()
+        .map(|(target, value)| (target, vec![value]))
+        .collect()
 }
 pub(crate) fn queued(engine: &Unicorn<Trace>) -> bool {
     engine.get_data().apis.user_callbacks.action
@@ -51,7 +58,7 @@ pub(crate) fn queue(engine: &mut Unicorn<Trace>, calls: Vec<(u64, u64)>) -> Resu
         pc: uc(engine.pc_read())?,
         sp,
         frame: read(engine, sp, if arch == Architecture::X64 { 40 } else { 8 })?,
-        calls,
+        calls: destructors(calls),
         event: engine.get_data().apis.next_event_index(),
         complete: false,
         context: None,
@@ -66,7 +73,7 @@ pub(crate) fn queue(engine: &mut Unicorn<Trace>, calls: Vec<(u64, u64)>) -> Resu
     state.action = true;
     Ok(0)
 }
-pub(crate) fn queue_apcs(engine: &mut Unicorn<Trace>, calls: Vec<(u64, u64)>) -> Result<()> {
+pub(crate) fn queue_apcs(engine: &mut Unicorn<Trace>, calls: Vec<(u64, Vec<u64>)>) -> Result<()> {
     ensure!(
         engine
             .get_data()
@@ -111,7 +118,7 @@ pub(crate) fn retire(engine: &mut Unicorn<Trace>, id: u64, code: u32, sp: u64) -
         pc: uc(engine.pc_read())?,
         sp,
         frame: Vec::new(),
-        calls,
+        calls: destructors(calls),
         event: None,
         complete: false,
         context: None,
@@ -182,11 +189,11 @@ pub(crate) fn transition(
             );
             if !calls.is_empty() {
                 *pass += 1;
-                pending.calls = calls;
+                pending.calls = destructors(calls);
                 pending.next = 0;
             }
         }
-        if let Some((target, value)) = pending.calls.get(pending.next).copied() {
+        if let Some((target, arguments)) = pending.calls.get(pending.next).cloned() {
             ensure!(
                 engine.get_data().apis.user_callbacks.calls < 4096,
                 "FLS destructor call quota exceeded"
@@ -197,7 +204,7 @@ pub(crate) fn transition(
                 engine,
                 target,
                 pending.sp,
-                &[value],
+                &arguments,
                 false,
                 marker,
             )?);

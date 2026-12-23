@@ -87,6 +87,8 @@ CHECKERS = {
     'emumee.native-semantic.module-loader.v1': 'native_pe_semantic_module_loader',
     'emumee.native-semantic.buffer-printf.v1': 'native_pe_semantic_buffer_printf',
     'emumee.native-semantic.nls.v1': 'native_pe_semantic_nls',
+    'emumee.native-semantic.waitable-timers.v1': 'native_pe_semantic_waitable_timers',
+    'emumee.native-semantic.resources.v1': 'native_pe_semantic_resources',
 }
 
 

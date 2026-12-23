@@ -756,7 +756,7 @@ pub(crate) fn process_waiting(trace: &Trace) -> bool {
     trace.user_threads.scheduler.has_waits()
 }
 pub(crate) fn process_deadline(trace: &Trace) -> Option<u64> {
-    trace.user_threads.scheduler.deadline()
+    scheduling::deadline(trace)
 }
 pub(crate) fn set_primary_suspended(engine: &mut Unicorn<Trace>, suspended: bool) -> Result<()> {
     initialize_root(engine)?;

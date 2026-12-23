@@ -1,5 +1,15 @@
 # Native PE session checkpoint
 
+## Waitable timers, extended mutexes, resources and LoadString
+
+The rebuilt release at `output/rust-pe-batch4-20261222/` closes 1583 contracts and leaves 1007 open.
+The new rows are the kernel32 waitable timers with their APC routines, CreateMutexExA/W, the
+FindResource family, LoadResource, LockResource, SizeofResource, FreeResource and LoadStringA/W.
+Every expected value comes from the installed Windows: each guest has a native twin that exits 1
+on the installed x86 and x64 libraries. `tools/qualify_native_batch.py` now drives a whole
+qualification from one batch description. Frozen legacy results are recorded by guest and
+frozen-runtime hash, so the later passes of one qualification reuse the first pass's result.
+
 ## Parallel qualification
 
 The release at `output/rust-pe-speed-20261212/` requalifies the same 1541 closed and 1049 open

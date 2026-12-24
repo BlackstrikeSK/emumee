@@ -6,8 +6,12 @@ entry point instead of 1, so the native twin's exit code and the contained run's
 the first failing check.
 """
 import ctypes
+import msvcrt
+import os
 import struct
 import subprocess
+import tempfile
+import _winapi
 
 from native_pe_semantic_ordinals import POISON
 from native_pe_winstrings_guest import Probe, packed
@@ -34,10 +38,13 @@ class Buffer:
 
 
 class Script:
+    companions = frozenset()  # Imports that come from the case's own module instead of kernel32.
+
     def __init__(self, case, header, imports):
         names = ['SetLastError', 'GetLastError', *(name for name in imports if name != case['export'])]
         self.names = [*names, case['export']]
-        self.guest = Probe(case, header, helpers=tuple(names))
+        self.guest = Probe(case, header, helpers=tuple(names),
+                           companions=self.companions - {case['export']})
         self.width = case['width']
         self.checks = []
         self.calls = []
@@ -133,7 +140,32 @@ def twin(sample, width):
 
 
 def native_exit(path):
-    ctypes.windll.kernel32.SetErrorMode(0x8003)  # No loader or fault dialogs; children inherit the mode.
-    completed = subprocess.run([str(path)], capture_output=True, timeout=60, cwd=path.parent)
-    assert completed.stdout == completed.stderr == b''
-    return completed.returncode & 0xFFFFFFFF
+    """The exit code of the main thread, which is the entry point's return value or the loader's failure status.
+
+    These entry points return instead of calling ExitProcess. A loader worker thread can outlive the main thread,
+    and then it decides when the process ends and with which code.
+    """
+    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel32.SetErrorMode(0x8003)  # No loader dialogs; children inherit the mode.
+    kernel32.GetExitCodeThread.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+    with tempfile.TemporaryFile() as output:
+        handle = msvcrt.get_osfhandle(output.fileno())
+        os.set_handle_inheritable(handle, True)
+        startup = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESTDHANDLES, hStdInput=handle, hStdOutput=handle,
+                                         hStdError=handle, lpAttributeList={'handle_list': [handle]})
+        process, thread, _, _ = _winapi.CreateProcess(
+            str(path), None, None, None, True, _winapi.CREATE_NO_WINDOW, None, str(path.parent), startup)
+        try:
+            assert _winapi.WaitForSingleObject(thread, 60000) == _winapi.WAIT_OBJECT_0, f'{path} did not return'
+            code = ctypes.c_uint32()
+            if not kernel32.GetExitCodeThread(thread, ctypes.byref(code)):
+                raise ctypes.WinError(ctypes.get_last_error())
+        finally:
+            if _winapi.WaitForSingleObject(process, 0) != _winapi.WAIT_OBJECT_0:
+                kernel32.TerminateProcess(ctypes.c_void_p(process), 0)
+            _winapi.WaitForSingleObject(process, 60000)
+            _winapi.CloseHandle(thread)
+            _winapi.CloseHandle(process)
+        output.seek(0)
+        assert output.read() == b''
+    return code.value

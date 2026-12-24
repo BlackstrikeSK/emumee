@@ -162,6 +162,15 @@ fn backing(engine: &mut Unicorn<Trace>, kind: BackingKind) -> Result<u64> {
         }
     }
 }
+fn errno(engine: &mut Unicorn<Trace>) -> Result<u64> {
+    let thread = crate::threads::current_id(engine);
+    backing(engine, BackingKind::Errno(thread))
+}
+/// Store the calling thread's errno.
+pub(super) fn set_errno(engine: &mut Unicorn<Trace>, value: u32) -> Result<()> {
+    let address = errno(engine)?;
+    crate::cpu::write(engine, address, &value.to_le_bytes())
+}
 pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> Result<u64> {
     let file_owner = user_processes::pid(engine);
     Ok(match call {
@@ -173,10 +182,7 @@ pub(super) fn invoke(engine: &mut Unicorn<Trace>, args: &[u64], call: Call) -> R
             );
             backing(engine, BackingKind::UcrtIob)? + args[0] * 0x80
         }
-        Call::Errno => {
-            let thread = crate::threads::current_id(engine);
-            backing(engine, BackingKind::Errno(thread))?
-        }
+        Call::Errno => errno(engine)?,
         Call::Fileno => engine
             .get_data()
             .apis

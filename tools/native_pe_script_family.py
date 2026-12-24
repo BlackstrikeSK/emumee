@@ -38,7 +38,10 @@ def short(module):
 
 
 class ScriptFamily:
-    """`exports` maps an export to dict(argc=, returns='u32'|'pointer', modules=(...), convention='stdcall')."""
+    """`exports` maps an export to dict(argc=, returns='u32'|'pointer', modules=(...), convention='stdcall').
+
+    `architectures` limits an export that only one of them has; `label` names cases whose export is no file name.
+    """
 
     def __init__(self, *, slug, module_file, scripts, review, changes, models, decision, oracle, negative,
                  artifacts_allowed=False):
@@ -66,10 +69,12 @@ class ScriptFamily:
         for export, spec in self.scripts.EXPORTS.items():
             for module in spec.get('modules', ('kernel32',)):
                 for architecture, width in (('x86', 4), ('x64', 8)):
+                    if architecture not in spec.get('architectures', ('x86', 'x64')):
+                        continue
                     for part in range(1, spec.get('parts', 1) + 1):
                         prefix = '' if module == 'kernel32' else short(module) + '-'
                         suffix = '' if spec.get('parts', 1) == 1 else f'-{part}'
-                        selected[f'{architecture}-{prefix}{export}{suffix}'] = dict(
+                        selected[f'{architecture}-{prefix}{spec.get("label", export)}{suffix}'] = dict(
                             module=module, export=export, architecture=architecture, width=width, part=part)
         return selected
 
@@ -85,7 +90,7 @@ class ScriptFamily:
     def expected_apis(self, case, script):
         names = []
         for call in script.calls:
-            module = case['module'] if call['api'] == case['export'] else 'kernel32'
+            module = case['module'] if call['api'] in {case['export'], *script.companions} else 'kernel32'
             names.extend(['kernel32.SetLastError', f'{module}.{call["api"]}', 'kernel32.GetLastError'])
         return names
 

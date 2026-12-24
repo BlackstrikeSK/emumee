@@ -1,5 +1,14 @@
 # Native PE session checkpoint
 
+## File versions, CryptoAPI providers and msvcrt allocators
+
+The rebuilt release at `output/rust-pe-batch5-20261224/` closes 1636 contracts and leaves 954 open.
+The new rows are the ten version.dll exports, the advapi32 CryptoAPI contexts, hashes, derived keys,
+decryption and random exports, ProcessPrng and the msvcrt allocators with operator new and delete.
+Every expected value comes from the installed Windows: each guest has a native twin that exits 1
+on the installed x86 and x64 libraries. The RSA and the DSS provider libraries check their arguments
+in different orders and report different errors, so the model keeps them apart.
+
 ## Waitable timers, extended mutexes, resources and LoadString
 
 The rebuilt release at `output/rust-pe-batch4-20261222/` closes 1583 contracts and leaves 1007 open.

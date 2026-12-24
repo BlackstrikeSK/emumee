@@ -16,7 +16,8 @@ def packed(value, width):
 
 
 class Probe:
-    def __init__(self, case, template, *, helpers=HELPERS):
+    def __init__(self, case, template, *, helpers=HELPERS, companions=()):
+        """`companions` are the helpers that come from the case's own module instead of kernel32."""
         self.width = case['width']
         self.wide = self.width == 8
         self.base = 0x140000000 if self.wide else 0x400000
@@ -24,14 +25,17 @@ class Probe:
         self.data = bytearray(0x6200)
         self.data[:512] = template[:512]
         self.code = bytearray.fromhex('4883ec78') if self.wide else bytearray()
-        groups = [('kernel32.dll', list(helpers))]
+        # Calls name an import by its position here. Two modules may export the same name.
+        imports = [*helpers, case['export']]
+        own = [index for index, name in enumerate(imports) if name in companions or index == len(helpers)]
+        groups = [('kernel32.dll', [index for index in range(len(imports)) if index not in own])]
         if case['module'] == 'kernel32':
-            groups[0][1].append(case['export'])
+            groups[0][1].extend(own)
         else:
-            groups.append((case['module'] + '.dll', [case['export']]))
-        self.slots = []
+            groups.append((case['module'] + '.dll', own))
+        self.slots = [0] * len(imports)
         slot = 0
-        for group, (module, names) in enumerate(groups):
+        for group, (module, members) in enumerate(groups):
             module_rva = 0x2900 + group * 0x80
             descriptor = struct.pack(
                 '<IIIII', 0x2180 + slot * self.width, 0, 0, module_rva,
@@ -39,13 +43,14 @@ class Probe:
             )
             self.write(0x2000 + 20 * group, descriptor)
             self.write(module_rva, module.encode('ascii') + b'\0')
-            for name in names:
+            for index in members:
+                name = imports[index]
                 name_rva = 0x2300 + 48 * slot
                 assert len(name) + 3 <= 48
                 for thunk in (0x2080, 0x2180):
                     self.write(thunk + slot * self.width, packed(name_rva, self.width))
                 self.write(name_rva, b'\0\0' + name.encode('ascii') + b'\0')
-                self.slots.append(slot)
+                self.slots[index] = slot
                 slot += 1
             slot += 1  # Null thunk ends the module's import table.
         self.strings = 0x2a00

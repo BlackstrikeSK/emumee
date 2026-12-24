@@ -124,16 +124,10 @@ def compile_tree(tree, rva):
 DIRECTORY, PLACED = compile_tree(TREE, RESOURCES)
 
 
-class ResourceScript(FormatScript):
-    def __init__(self, case, header):
-        super().__init__(case, header, IMPORTS)
-        self.bare = case['part'] == BARE[case['export']]
+class ImageScript(FormatScript):
+    """A guest whose image carries `resources`, a compiled directory for RVA 0x6000, if there is one."""
 
-    def entry(self, *path):
-        return self.address(RESOURCES + PLACED[path][0])
-
-    def data_of(self, *path):
-        return self.address(PLACED[path][1])
+    resources = b''
 
     def output(self, size):
         """A fresh 'Q'-filled output region."""
@@ -142,15 +136,28 @@ class ResourceScript(FormatScript):
     def finish(self):
         assert BUFFERS + self.cursor * 0x40 <= RESOURCES, 'scratch area reaches the resources'
         image = bytearray(super().finish())
-        if not self.bare:
+        if self.resources:
             optional = struct.unpack_from('<I', image, 0x3c)[0] + 24
             directory = optional + (112 if self.wide else 96) + 2 * 8
             assert struct.unpack_from('<I', image, directory - 2 * 8 - 4)[0] >= 3
-            struct.pack_into('<II', image, directory, RESOURCES, len(DIRECTORY))
+            struct.pack_into('<II', image, directory, RESOURCES, len(self.resources))
             raw = RESOURCES - 0xe00
-            assert raw + len(DIRECTORY) <= len(image) and not any(image[raw:raw + len(DIRECTORY)])
-            image[raw:raw + len(DIRECTORY)] = DIRECTORY
+            assert raw + len(self.resources) <= len(image) and not any(image[raw:raw + len(self.resources)])
+            image[raw:raw + len(self.resources)] = self.resources
         return bytes(image)
+
+
+class ResourceScript(ImageScript):
+    def __init__(self, case, header):
+        super().__init__(case, header, IMPORTS)
+        self.bare = case['part'] == BARE[case['export']]
+        self.resources = b'' if self.bare else DIRECTORY
+
+    def entry(self, *path):
+        return self.address(RESOURCES + PLACED[path][0])
+
+    def data_of(self, *path):
+        return self.address(PLACED[path][1])
 
 
 def find(s, export, part):

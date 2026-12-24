@@ -25,7 +25,6 @@ import importlib
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -40,11 +39,9 @@ PHASES = ('build', 'matrix', 'semantic', 'publish', 'audit', 'replay', 'commit')
 MODELESS = {'allocation_queries', 'crt_data', 'heap_checks', 'interlocked', 'literals', 'locals', 'ordinals',
             'psapi_misses', 'strlen', 'voids', 'wide', 'winstrings'}
 # Longest families first, so the long tail starts early.
-HEAVY = ('winstrings', 'buffer_printf', 'process_queries', 'nls', 'module_loader', 'wide', 'literals', 'interlocked',
-         'export_misses', 'virtual_memory', 'global_local', 'shlwapi_queries', 'locale_codepages', 'handles',
-         'lstrcmp', 'resources', 'waitable_timers')
-# An older native twin can exit 0 when a loader worker thread outlives its main thread. Only that is retried.
-FLAKE = re.compile(r"AssertionError: \('positive-[\w.-]+', '0x0'\)\s*$")
+HEAVY = ('winstrings', 'version_info', 'buffer_printf', 'process_queries', 'nls', 'module_loader', 'wide', 'literals',
+         'interlocked', 'export_misses', 'virtual_memory', 'global_local', 'shlwapi_queries', 'locale_codepages',
+         'handles', 'lstrcmp', 'resources', 'crypto_providers', 'waitable_timers')
 FAMILY_WORKERS = int(os.environ.get('EMUMEE_FAMILY_WORKERS', '4'))
 
 
@@ -72,25 +69,16 @@ class Driver:
     # Commands ------------------------------------------------------------------------------------------
 
     def command(self, name, *arguments, workers=4):
-        """Run one command with its own log; retry only the known twin flake."""
+        """Run one command with its own log."""
         path = self.root / f'{name}.log'
-        for attempt in range(1, 9):
-            self.say(f'start {name}')
-            with path.open('wb') as output:
-                code = subprocess.run([*map(str, arguments)], cwd=REPO, stdout=output, stderr=subprocess.STDOUT,
-                                      stdin=subprocess.DEVNULL,
-                                      env=dict(os.environ, EMUMEE_QUALIFY_WORKERS=str(workers))).returncode
-            if not code:
-                self.say(f'passed {name}')
-                return
-            tail = path.read_text(encoding='utf-8', errors='replace')[-300:]
-            if not FLAKE.search(tail):
-                raise SystemExit(f'{name} failed with {code}; see {path}')
-            self.archive(path)
-            if name == 'semantic-export_misses-raw':
-                self.archive(self.root / 'semantic-export-misses')
-            self.say(f'retrying {name} after a native twin exited 0 (attempt {attempt})')
-        raise SystemExit(f'{name}: eight native twin flakes')
+        self.say(f'start {name}')
+        with path.open('wb') as output:
+            code = subprocess.run([*map(str, arguments)], cwd=REPO, stdout=output, stderr=subprocess.STDOUT,
+                                  stdin=subprocess.DEVNULL,
+                                  env=dict(os.environ, EMUMEE_QUALIFY_WORKERS=str(workers))).returncode
+        if code:
+            raise SystemExit(f'{name} failed with {code}; see {path}')
+        self.say(f'passed {name}')
 
     def archive(self, path):
         """Move an incomplete result aside instead of deleting it."""

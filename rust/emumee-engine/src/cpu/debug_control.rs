@@ -227,6 +227,11 @@ pub(crate) fn before_instruction(
         !crate::threads::dpc::active(engine),
         "DEBUGCTL DPC exception-transition tracing is not modeled"
     );
+    // Unicorn reports a placeholder size (0xf1f1f1f1) for an instruction it could not decode.
+    ensure!(
+        (1..=15).contains(&size),
+        "DEBUGCTL cannot trace an undecodable instruction"
+    );
     let bytes = uc(engine.mem_read_as_vec(pc, size as usize))?;
     let kind = branch(&bytes)?;
     let device = engine
@@ -464,7 +469,14 @@ mod tests {
         write(&mut code, 3);
         code.extend([0x0f, 0x0b]);
         let result = crate::run_generated_image(&image(&code), 1000, 30_000_000).unwrap();
-        assert!(result.error.is_some());
+        assert!(
+            result
+                .error
+                .as_deref()
+                .is_some_and(|e| e.contains("undecodable instruction")),
+            "{:?}",
+            result.error
+        );
         assert_eq!(result.guest_entry_return, None);
         let report = result.cpu.debug_control.unwrap();
         assert_eq!(report.processors[&0].device.read(), 3);

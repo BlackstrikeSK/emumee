@@ -3,10 +3,11 @@
 ## Resumable completion accounting
 
 The current forward plan is `.codex/plans/rust-pe-completion.md` (local).
-The current audit has 1583 of 2590 contracts closed, with 1007 open.
-The same-build release and receipts are in `output/rust-pe-batch4-20261222/`. See
-`../../docs/native-pe/waitable-timer-contracts.md` and
-`../../docs/native-pe/resource-contracts.md`.
+The current audit has 1636 of 2590 contracts closed, with 954 open.
+The same-build release and receipts are in `output/rust-pe-batch5-20261224/`. See
+`../../docs/native-pe/version-info-contracts.md`,
+`../../docs/native-pe/crypto-provider-contracts.md` and
+`../../docs/native-pe/crt-allocator-contracts.md`.
 
 The earlier void/local-constant runtime has proofs for 214 architecture contracts: 210 explicit
 frozen legacy placeholders and four kernel32 lstrlenA/W models. Proofs and the

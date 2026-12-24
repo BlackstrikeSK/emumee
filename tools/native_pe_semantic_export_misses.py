@@ -1,12 +1,12 @@
 """Prove that open contracts naming exports Windows lacks are not applicable."""
 import argparse
-import ctypes
 import json
 from pathlib import Path
 import struct
 import subprocess
 
 from native_pe_m6 import build_gate
+from native_pe_script_guest import native_exit
 from native_pe_semantic_ordinals import BUDGET, POISON, TIMEOUT_US, check_submitted
 from native_pe_semantic_strlen import load, record
 from native_pe_semantic_winstrings import template_paths, templates
@@ -232,13 +232,6 @@ def twin(sample, width):
     struct.pack_into('<HH', data, optional + 0x30, 6, 0)
     struct.pack_into('<IIII' if width == 4 else '<QQQQ', data, optional + 0x48, 0x100000, 0x1000, 0x100000, 0x1000)
     return bytes(data)
-
-
-def native_exit(path):
-    ctypes.windll.kernel32.SetErrorMode(0x8003)  # No loader dialogs; children inherit the mode.
-    completed = subprocess.run([str(path)], capture_output=True, timeout=60, cwd=path.parent)
-    assert completed.stdout == completed.stderr == b''
-    return completed.returncode & 0xFFFFFFFF
 
 
 def check_native(directory, case, header, expected):

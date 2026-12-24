@@ -89,6 +89,9 @@ CHECKERS = {
     'emumee.native-semantic.nls.v1': 'native_pe_semantic_nls',
     'emumee.native-semantic.waitable-timers.v1': 'native_pe_semantic_waitable_timers',
     'emumee.native-semantic.resources.v1': 'native_pe_semantic_resources',
+    'emumee.native-semantic.version-info.v1': 'native_pe_semantic_version_info',
+    'emumee.native-semantic.crypto-providers.v1': 'native_pe_semantic_crypto_providers',
+    'emumee.native-semantic.crt-allocators.v1': 'native_pe_semantic_crt_allocators',
 }
 
 

@@ -72,6 +72,7 @@ pub(crate) mod user_loader;
 pub(crate) mod user_providers;
 pub(crate) mod user_runtime;
 mod user_version;
+mod version_info;
 pub(crate) mod user_processes;
 mod user_sync;
 mod user_interlocked;
@@ -229,6 +230,7 @@ enum Model {
     WinHttp(winhttp::Call),
     Internet(internet::Call),
     Resources(resources::Call),
+    VersionInfo(version_info::Call),
     Crypto(crypto::Call),
     Path(path::Call, bool),
     Com(com::Call),
@@ -906,6 +908,12 @@ fn definition(architecture: Architecture, module: &str, name: &str) -> Binding {
         binding.model = Model::Resources(call);
         binding.count = count;
         binding.returns = returns;
+        return binding;
+    }
+    if let Some((call, count)) = version_info::definition(module, name) {
+        binding.model = Model::VersionInfo(call);
+        binding.count = count;
+        binding.returns = T::U32;
         return binding;
     }
     if let Some((call, count, convention, returns)) = crypto::definition(module, name) {
@@ -1864,6 +1872,7 @@ fn call(engine: &mut Unicorn<Trace>, binding: &Binding, args: &[u64]) -> Result<
         Model::WinHttp(call) => winhttp::invoke(engine, args, call)?,
         Model::Internet(call) => internet::invoke(engine, args, call)?,
         Model::Resources(call) => resources::invoke(engine, args, call)?,
+        Model::VersionInfo(call) => version_info::invoke(engine, args, call)?,
         Model::Crypto(call) => crypto::invoke(engine, args, call)?,
         Model::Path(call, wide) => path::invoke(engine, args, call, wide)?,
         Model::Com(call) => com::invoke(engine, args, call)?,

@@ -137,7 +137,7 @@ fn module_base(engine: &Unicorn<Trace>, handle: u64) -> Result<Option<u64>> {
 /// The resource directory's RVA and size from a mapped image's data directory,
 /// read out of guest memory so a self-modified header is honored. `None` when
 /// the image carries no resource directory.
-fn resource_directory(engine: &Unicorn<Trace>, base: u64) -> Result<Option<(u32, u32)>> {
+pub(super) fn resource_directory(engine: &Unicorn<Trace>, base: u64) -> Result<Option<(u32, u32)>> {
     let lfanew = read_u32(engine, base + 0x3c)?;
     let pe = base + lfanew as u64;
     let optional = pe + 24;
